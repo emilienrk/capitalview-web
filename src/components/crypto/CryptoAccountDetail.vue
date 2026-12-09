@@ -9,6 +9,7 @@ import { useDisplayLocale } from '@/composables/useDisplayLocale'
 import { usePrivacyMode } from '@/composables/usePrivacyMode'
 import { isFiatSymbol } from '@/utils/cryptoTransactionTypes'
 import { changeSince, type PriceReference } from '@/utils/cryptoPositions'
+import { originLabel } from '@/utils/transactionOrigin'
 import {
   buildCryptoOperations,
   CRYPTO_OPERATION_LABELS,
@@ -407,7 +408,10 @@ function openPriceChart(position: PositionResponse): void {
                   @click="toggle(op)"
                 >
                   <td class="px-4 py-3 text-text-muted dark:text-text-dark-muted whitespace-nowrap">{{ formatDateShort(op.executedAt) }}</td>
-                  <td class="px-4 py-3 whitespace-nowrap"><BaseBadge :variant="BADGE[op.kind]">{{ operationLabel(op) }}</BaseBadge></td>
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    <BaseBadge :variant="BADGE[op.kind]">{{ operationLabel(op) }}</BaseBadge>
+                    <span v-if="originLabel(op.legs[0]?.origin)" class="block mt-0.5 text-[10px] text-text-muted dark:text-text-dark-muted">{{ originLabel(op.legs[0]?.origin) }}</span>
+                  </td>
                   <td class="px-4 py-3 font-medium text-text-main dark:text-text-dark-main tabular-nums">
                     <template v-if="operationDetail(op)">{{ operationDetail(op) }}</template>
                     <span v-else class="text-text-muted dark:text-text-dark-muted">—</span>
@@ -486,7 +490,7 @@ function openPriceChart(position: PositionResponse): void {
                   <button type="button" class="min-w-0 flex-1 text-left" :aria-expanded="op.legs.length > 1 ? expanded.has(op.key) : undefined" @click="op.legs.length > 1 ? toggle(op) : emit('edit-transaction', op.legs[0]!)">
                     <span class="flex items-center gap-2">
                       <BaseBadge :variant="BADGE[op.kind]">{{ operationLabel(op) }}</BaseBadge>
-                      <span class="text-xs text-text-muted dark:text-text-dark-muted">{{ formatDateShort(op.executedAt) }}</span>
+                      <span class="text-xs text-text-muted dark:text-text-dark-muted">{{ formatDateShort(op.executedAt) }}<template v-if="originLabel(op.legs[0]?.origin)"> · {{ originLabel(op.legs[0]?.origin) }}</template></span>
                     </span>
                     <span v-if="operationDetail(op)" class="mt-1 block truncate text-sm font-medium text-text-main dark:text-text-dark-main tabular-nums">{{ operationDetail(op) }}</span>
                   </button>

@@ -7,12 +7,14 @@ import BaseAlert from '@/components/base/BaseAlert.vue'
 import BaseSpinner from '@/components/base/BaseSpinner.vue'
 import ColumnMappingForm from '@/components/imports/ColumnMappingForm.vue'
 import { useImportsStore } from '@/stores/imports'
+import { originLabel } from '@/utils/transactionOrigin'
 import type {
   BinanceImportGroupPreview,
   ImportCategory,
   ImportOptions,
   ImportPreviewResponse,
   ImportSourceInfo,
+  StockImportDecision,
   StockImportRowPreview,
   BankImportTransactionPreview,
   BankImportCurvePreview,
@@ -73,7 +75,7 @@ const skipDuplicates = ref(true)
 
 const isLoading = ref(false)
 const error = ref<string | null>(null)
-const result = reactive({ imported: 0, skipped: 0, groups: null as number | null, coveredByBank: 0, replaced: 0 })
+const result = reactive({ imported: 0, skipped: 0, groups: null as number | null, coveredByBank: 0, replaced: 0, provisions: 0 })
 
 const selectedSource = computed(() => sources.value.find((s) => s.source_id === selectedSourceId.value) ?? null)
 
@@ -290,6 +292,47 @@ function euros(value: number): string {
   return `${Number(value).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
 }
 const validStockRows = computed(() => stockRows.value.filter((r) => !r.error))
+
+// What each status means, and the user's three answers (capitalview-api docs/stock-ledger.md D4).
+const STOCK_STATUS_BADGES: Record<string, { label: string; title: string; tone: string }> = {
+  duplicate: {
+    label: 'Déjà importée',
+    title: 'La même ligne, à la seconde près, est déjà enregistrée.',
+    tone: 'bg-surface-border/60 text-text-muted dark:bg-surface-dark-border dark:text-text-dark-muted',
+  },
+  probable_duplicate: {
+    label: 'Doublon probable',
+    title: 'Une ligne du même jour, même actif, même quantité, prix à 1 % près, est déjà enregistrée.',
+    tone: 'bg-warning/10 text-warning',
+  },
+  replaces_manual: {
+    label: 'Remplace une saisie',
+    title: 'Une saisie à la main du même jour lui ressemble : la ligne du fichier la remplace, l\'avis d\'opéré fait foi.',
+    tone: 'bg-info/10 text-info',
+  },
+  ambiguous: {
+    label: 'Ambiguë',
+    title: 'Plus de lignes semblables d\'un côté que de l\'autre : choisissez pour chacune.',
+    tone: 'bg-warning/10 text-warning',
+  },
+}
+const STOCK_DECISIONS: { value: StockImportDecision; label: string }[] = [
+  { value: 'replace', label: 'Remplacer l\'existante' },
+  { value: 'skip', label: 'Ignorer' },
+  { value: 'keep', label: 'Garder les deux' },
+]
+
+/** Replacing a row identical in every written field would change nothing. */
+function decisionsFor(row: StockImportRowPreview) {
+  return row.match?.identical ? STOCK_DECISIONS.filter((d) => d.value !== 'replace') : STOCK_DECISIONS
+}
+
+function matchSummary(row: StockImportRowPreview): string {
+  const m = row.match
+  if (!m) return ''
+  const what = row.asset_key === 'EUR' ? euros(m.amount) : `${m.amount} × ${m.price_per_unit}`
+  return `Existante : ${fmtDate(m.executed_at)} · ${what} · ${originLabel(m.origin) ?? 'origine inconnue'}`
+}
 const stockErrorCount = computed(() => stockRows.value.filter((r) => r.error).length)
 const stockMissingAsset = computed(() =>
   validStockRows.value.filter((r) => r.needs_asset_key || (!r.asset_key && ['BUY', 'SELL', 'DIVIDEND'].includes(r.type))),
@@ -335,6 +378,7 @@ async function runConfirm() {
     result.groups = res.groups_count
     result.coveredByBank = res.covered_by_bank_count
     result.replaced = res.replaced_count ?? 0
+    result.provisions = res.provisions_changed ?? 0
     step.value = 'result'
     emit('imported', localAccountId.value)
   } catch (e) {
@@ -563,7 +607,29 @@ function typeBadgeClass(t: string): string {
 
       <!-- STOCK -->
       <div v-else-if="props.category === 'stock'" class="overflow-x-auto -mx-6 px-6">
-        <table class="w-full text-xs border-collapse min-w-160">
+        <!-- Real deposits take over the provisions written for purchases short of cash. -->
+        <div
+          v-if="preview?.stock_provisions?.length"
+          class="mb-4 p-3 rounded-card border border-info/30 bg-info/5 text-sm text-text-body dark:text-text-dark-body"
+        >
+          <p class="font-medium text-text-main dark:text-text-dark-main">
+            {{ preview.stock_provisions.length }} provision(s) automatique(s) recalculée(s) par cet import
+          </p>
+          <ul class="mt-1 space-y-0.5 text-xs">
+            <li v-for="(p, i) in preview.stock_provisions" :key="i" class="flex justify-between gap-3">
+              <span>
+                {{ fmtDate(p.executed_at) }}
+                <template v-if="p.absorbed_by.length"> · couverte par le dépôt du {{ p.absorbed_by.map(fmtDate).join(', ') }}</template>
+              </span>
+              <span class="tabular-nums whitespace-nowrap">
+                <template v-if="p.before === null">nouvelle : {{ euros(p.after ?? 0) }}</template>
+                <template v-else-if="p.after === null">{{ euros(p.before) }} → supprimée</template>
+                <template v-else>{{ euros(p.before) }} → {{ euros(p.after) }}</template>
+              </span>
+            </li>
+          </ul>
+        </div>
+        <table class="w-full text-xs border-collapse">
           <thead>
             <tr class="border-b border-surface-border dark:border-surface-dark-border text-left">
               <th class="py-2 pr-2 font-medium text-text-muted dark:text-text-dark-muted w-24">Date</th>
@@ -577,7 +643,7 @@ function typeBadgeClass(t: string): string {
           <tbody>
             <tr v-for="row in stockRows" :key="row.row_index"
                 class="border-b border-surface-border/50 dark:border-surface-dark-border/50"
-                :class="{ 'bg-danger/5': row.error, 'opacity-50': row.is_duplicate }">
+                :class="{ 'bg-danger/5': row.error, 'opacity-50': row.decision === 'skip' }">
               <td class="py-2 pr-2 align-top whitespace-nowrap text-text-body dark:text-text-dark-body">{{ fmtDate(row.executed_at) }}</td>
               <td class="py-2 pr-2 align-top">
                 <span :class="['inline-block px-1.5 py-0.5 rounded-badge text-[10px] font-semibold', typeBadgeClass(row.type)]">{{ typeLabel(row.type) }}</span>
@@ -591,6 +657,20 @@ function typeBadgeClass(t: string): string {
                 </template>
                 <span v-else class="text-text-body dark:text-text-dark-body font-medium">{{ row.asset_key || '—' }}</span>
                 <p v-if="row.error" class="text-[10px] text-danger mt-0.5">{{ row.error }}</p>
+                <div v-if="row.status && STOCK_STATUS_BADGES[row.status]" class="mt-1 space-y-1">
+                  <span
+                    :class="['inline-block px-1.5 py-0.5 rounded-badge text-[10px] font-semibold', STOCK_STATUS_BADGES[row.status]!.tone]"
+                    :title="STOCK_STATUS_BADGES[row.status]!.title"
+                  >{{ STOCK_STATUS_BADGES[row.status]!.label }}</span>
+                  <p class="text-[10px] text-text-muted dark:text-text-dark-muted">{{ matchSummary(row) }}</p>
+                  <select
+                    v-model="row.decision"
+                    :aria-label="`Que faire de la ligne du ${fmtDate(row.executed_at)}`"
+                    class="text-[11px] px-1.5 py-0.5 rounded-input border border-surface-border dark:border-surface-dark-border bg-surface dark:bg-surface-dark text-text-main dark:text-text-dark-main focus:ring-1 focus:ring-primary outline-none"
+                  >
+                    <option v-for="d in decisionsFor(row)" :key="d.value" :value="d.value">{{ d.label }}</option>
+                  </select>
+                </div>
               </td>
               <td class="py-2 pr-2 align-top text-right text-text-body dark:text-text-dark-body">{{ row.amount }}</td>
               <td class="py-2 pr-2 align-top text-right text-text-body dark:text-text-dark-body">{{ row.price_per_unit }}</td>
@@ -693,10 +773,14 @@ function typeBadgeClass(t: string): string {
 
       <!-- Options -->
       <div class="mt-4 space-y-2">
-        <label v-if="props.category !== 'bank'" class="flex items-center gap-2 text-sm cursor-pointer">
+        <label v-if="props.category === 'crypto'" class="flex items-center gap-2 text-sm cursor-pointer">
           <input v-model="skipDuplicates" type="checkbox" class="w-4 h-4 rounded accent-primary" />
           <span class="text-text-body dark:text-text-dark-body">Ignorer les doublons déjà importés</span>
         </label>
+        <p v-else-if="props.category === 'stock'" class="text-sm text-text-muted dark:text-text-dark-muted">
+          Une ligne semblable à une ligne déjà enregistrée (même jour, même actif, même quantité, prix à 1 % près)
+          se règle ci-dessus. Rien n'est supprimé : remplacer réécrit la ligne existante avec celle du fichier.
+        </p>
         <p v-else-if="linkedTarget" class="text-sm text-text-muted dark:text-text-dark-muted">
           La courbe du compte est reconstruite sur la période couverte par le fichier ; en dehors,
           rien n'est touché. Les opérations déjà connues sont ignorées : réimporter le même relevé
@@ -717,7 +801,10 @@ function typeBadgeClass(t: string): string {
         <p v-if="result.groups !== null"><strong>{{ result.groups }}</strong> opération(s) traitée(s)</p>
         <p v-if="result.skipped > 0" class="text-text-muted dark:text-text-dark-muted">{{ result.skipped }} doublon(s) ignoré(s)</p>
         <p v-if="result.coveredByBank > 0" class="text-text-muted dark:text-text-dark-muted">{{ result.coveredByBank }} opération(s) déjà fournie(s) par la banque ignorée(s)</p>
-        <p v-if="result.replaced > 0" class="text-text-muted dark:text-text-dark-muted">{{ result.replaced }} ajustement(s) remplacé(s)</p>
+        <p v-if="result.replaced > 0" class="text-text-muted dark:text-text-dark-muted">
+          {{ result.replaced }} {{ props.category === 'stock' ? 'ligne(s) existante(s) remplacée(s)' : 'ajustement(s) remplacé(s)' }}
+        </p>
+        <p v-if="result.provisions > 0" class="text-text-muted dark:text-text-dark-muted">{{ result.provisions }} provision(s) automatique(s) recalculée(s)</p>
       </div>
     </template>
 

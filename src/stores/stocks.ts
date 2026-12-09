@@ -304,13 +304,18 @@ export const useStocksStore = defineStore('stocks', () => {
     }
   }
 
-  async function bulkImportTransactions(accountId: string, transactions: StockBulkImportRequest['transactions']): Promise<StockBulkImportResponse | null> {
+  async function bulkImportTransactions(
+    accountId: string,
+    transactions: StockBulkImportRequest['transactions'],
+    origin: StockBulkImportRequest['origin'] = 'bulk',
+  ): Promise<StockBulkImportResponse | null> {
     isLoading.value = true
     error.value = null
     try {
       const data: StockBulkImportRequest = {
         account_id: accountId,
         transactions,
+        origin,
       }
       const result = await apiClient.post<StockBulkImportResponse>('/stocks/transactions/bulk', data)
       return result

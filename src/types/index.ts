@@ -1337,6 +1337,7 @@ export interface StockTransactionBulkCreate {
 export interface StockBulkImportRequest {
   account_id: string
   transactions: StockTransactionBulkCreate[]
+  origin?: 'bulk' | 'photo'
 }
 
 export interface StockBulkImportResponse {
@@ -1494,6 +1495,7 @@ export interface CrossAccountTransferCreate {
 export interface CryptoBulkImportRequest {
   account_id: string
   transactions: CryptoTransactionBulkCreate[]
+  origin?: 'bulk' | 'photo'
 }
 
 export interface CryptoBulkImportResponse {
@@ -1521,6 +1523,7 @@ export interface CryptoCompositeBulkItem {
 export interface CryptoBulkCompositeImportRequest {
   account_id: string
   transactions: CryptoCompositeBulkItem[]
+  origin?: 'bulk' | 'photo'
 }
 
 export interface CryptoBulkCompositeImportResponse {
@@ -1652,6 +1655,34 @@ export interface StockImportRowPreview {
   is_duplicate: boolean
   error: string | null
   notes: string | null
+  /** How the row compares with the account's stored ones (docs/stock-ledger.md D4). */
+  status?: StockImportRowStatus
+  match?: StockImportMatch | null
+  /** The user's call on a row that looks like a stored one. */
+  decision?: StockImportDecision | null
+}
+
+export type StockImportRowStatus = 'new' | 'duplicate' | 'probable_duplicate' | 'replaces_manual' | 'ambiguous'
+export type StockImportDecision = 'keep' | 'skip' | 'replace'
+
+/** The stored transaction an imported row looks like. */
+export interface StockImportMatch {
+  id: string
+  executed_at: string
+  amount: number
+  price_per_unit: number
+  fees: number
+  origin: string | null
+  /** Same in every field the import writes: replacing it would change nothing. */
+  identical: boolean
+}
+
+/** An automatic provision the import changes: `after` null, it goes; `before` null, it is new. */
+export interface StockProvisionChange {
+  executed_at: string
+  before: number | null
+  after: number | null
+  absorbed_by: string[]
 }
 
 /** One movement read from a statement CSV. `amount` is the magnitude: the
@@ -1711,6 +1742,8 @@ export interface ImportPreviewResponse {
   warnings: string[]
   crypto: BinanceImportPreviewResponse | null
   stock_rows: StockImportRowPreview[] | null
+  /** Stock only: the provisions the import, as previewed, changes. */
+  stock_provisions?: StockProvisionChange[] | null
   bank_transactions: BankImportTransactionPreview[] | null
   bank_curve: BankImportCurvePreview | null
   /** Bank-linked account only (YYYY-MM-DD): the first day the bank's own history
@@ -1742,8 +1775,10 @@ export interface ImportConfirmResponse {
   skipped_duplicates: number
   groups_count: number | null
   covered_by_bank_count: number
-  /** Adjustments the import replaced. */
+  /** Adjustments the import replaced; for stocks, the stored rows it replaced. */
   replaced_count?: number
+  /** Stock only: automatic provisions changed or removed. */
+  provisions_changed?: number
 }
 
 // ─── Shared / Portfolio ──────────────────────────────────────
@@ -1764,6 +1799,8 @@ export interface TransactionResponse {
   total_cost: number
   fees_percentage: number
   group_uuid: string | null
+  /** manual, csv:<parser>, bulk, photo, auto_provision; null when unknown. */
+  origin?: string | null
   current_price: number | null
   current_value: number | null
   profit_loss: number | null

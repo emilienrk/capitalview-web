@@ -785,7 +785,7 @@ async function handlePhotoImport(transactions: any[]): Promise<void> {
     tx_hash: tx.tx_hash ?? undefined,
   }))
 
-  const result = await crypto.bulkCompositeImportTransactions(photoImportAccountId.value, items)
+  const result = await crypto.bulkCompositeImportTransactions(photoImportAccountId.value, items, 'photo')
   if (result) {
     txInfo.value = `${result.groups_count} opération(s) importée(s) depuis la photo.`
   }

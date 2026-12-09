@@ -364,6 +364,7 @@ export const useCryptoStore = defineStore('crypto', () => {
   async function bulkCompositeImportTransactions(
     accountId: string,
     transactions: CryptoCompositeBulkItem[],
+    origin: CryptoBulkCompositeImportRequest['origin'] = 'bulk',
   ): Promise<CryptoBulkCompositeImportResponse | null> {
     isLoading.value = true
     error.value = null
@@ -371,6 +372,7 @@ export const useCryptoStore = defineStore('crypto', () => {
       const data: CryptoBulkCompositeImportRequest = {
         account_id: accountId,
         transactions,
+        origin,
       }
       return await apiClient.post<CryptoBulkCompositeImportResponse>('/crypto/transactions/bulk-composite', data)
     } catch (e) {

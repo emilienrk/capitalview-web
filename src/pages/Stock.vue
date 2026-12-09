@@ -21,7 +21,6 @@ import {
   BaseSkeleton, BaseSegmentedControl, BaseTextarea, BaseStatCard, ChartPerformanceBadge,
   BaseSpinner, BaseAutocomplete,
 } from '@/components'
-import CsvImportModal from '@/components/modals/CsvImportModal.vue'
 import ImportMenu, { type ImportMenuItem } from '@/components/imports/ImportMenu.vue'
 import PlatformImportModal from '@/components/imports/PlatformImportModal.vue'
 import PhotoImportModal from '@/components/modals/PhotoImportModal.vue'
@@ -29,6 +28,7 @@ import AssetPriceModal from '@/components/modals/AssetPriceModal.vue'
 import HistoryLineChart from '@/components/charts/HistoryLineChart.vue'
 import AllocationDonutChart from '@/components/charts/AllocationDonutChart.vue'
 import { accountHeadline, fiveYearMark, readDepositCeiling, STOCK_TX_TYPE_LABELS, type AccountHeadline } from '@/utils/stockAccount'
+import { ORIGIN_AUTO_PROVISION, PROVISION_HINT, originLabel } from '@/utils/transactionOrigin'
 import type { StockAccountCreate, StockTransactionCreate, StockTransactionType, StockAccountType, TransactionResponse, AssetSearchResult, StockTransactionBulkCreate, PositionResponse, EurDepositCreate, AccountHistorySnapshotResponse, AccountSummaryResponse } from '@/types'
 import { toastWhileSet } from '@/composables/useToast'
 
@@ -46,9 +46,10 @@ const { confirmDialog } = useConfirm()
 const showAccountModal = ref(false)
 const showTxModal = ref(false)
 const showDeleteModal = ref(false)
-const showCsvImportModal = ref(false)
 const showPlatformImportModal = ref(false)
 const platformImportAccountId = ref('')
+// The generic CSV is one of the platform sources: the menu only preselects it.
+const platformImportSourceId = ref<string | undefined>(undefined)
 const showPhotoImportModal = ref(false)
 const photoImportAccountId = ref<string | null>(null)
 const editingDepositId = ref<string | null>(null)
@@ -56,7 +57,6 @@ const editingDepositId = ref<string | null>(null)
 // exact day and amount, and a day apart the deposit would count twice.
 const deductFromBank = ref(false)
 const selectedBankAccountId = ref<string | null>(null)
-const csvImportAccountId = ref<string | null>(null)
 const deleteTarget = ref<{ type: 'account' | 'transaction'; id: string; label: string } | null>(null)
 const selectedAccountId = ref<string | null>(null)
 const activeFilter = ref<'all' | 'PEA' | 'CTO' | 'PEA_PME'>('all')
@@ -866,11 +866,6 @@ async function openAddTransaction(accountId: string): Promise<void> {
   showTxModal.value = true
 }
 
-function openCsvImport(accountId?: string): void {
-  csvImportAccountId.value = accountId ?? stocks.accounts[0]?.id ?? null
-  showCsvImportModal.value = true
-}
-
 /** A deposit is picked from the transaction's type: reset its form and offer the bank accounts. */
 async function prepareDeposit(): Promise<void> {
   if (editingDepositId.value) return
@@ -1014,23 +1009,9 @@ async function handleSubmitDeposit(): Promise<void> {
   }
 }
 
-async function handleCsvImport(transactions: StockTransactionBulkCreate[]): Promise<boolean> {
-  if (!csvImportAccountId.value) return false
-
-  const result = await stocks.bulkImportTransactions(csvImportAccountId.value, transactions)
-  
-  if (result) {
-    showCsvImportModal.value = false
-    await refreshAccountView(csvImportAccountId.value)
-    stocks.fetchTransactions()
-    await reloadChartsAfterMutation(csvImportAccountId.value)
-    return true
-  }
-  return false
-}
-
-function openPlatformImport(accountId?: string): void {
+function openPlatformImport(accountId?: string, sourceId?: string): void {
   platformImportAccountId.value = accountId ?? stocks.accounts[0]?.id ?? ''
+  platformImportSourceId.value = sourceId
   showPlatformImportModal.value = true
 }
 
@@ -1049,7 +1030,7 @@ const IMPORT_MENU_ITEMS: ImportMenuItem[] = [
 ]
 
 function onImportMenuSelect(key: string): void {
-  if (key === 'csv') openCsvImport()
+  if (key === 'csv') openPlatformImport(undefined, 'generic_stock')
   else if (key === 'platform') openPlatformImport()
 }
 
@@ -1075,7 +1056,7 @@ async function handlePhotoImport(transactions: any[]): Promise<void> {
 
   if (bulkItems.length === 0) return
 
-  await stocks.bulkImportTransactions(photoImportAccountId.value, bulkItems)
+  await stocks.bulkImportTransactions(photoImportAccountId.value, bulkItems, 'photo')
   await refreshAccountView(photoImportAccountId.value)
   stocks.fetchTransactions()
   await reloadChartsAfterMutation(photoImportAccountId.value)
@@ -1808,6 +1789,11 @@ onMounted(async () => {
                       <BaseBadge :variant="tx.asset_key === 'EUR' ? 'info' : (tx.type === 'BUY' || tx.type === 'DEPOSIT' ? 'success' : tx.type === 'SELL' ? 'danger' : 'info')">
                         {{ STOCK_TX_TYPE_LABELS[tx.type] ?? tx.type }}
                       </BaseBadge>
+                      <span
+                        v-if="originLabel(tx.origin)"
+                        class="block mt-0.5 text-[10px] text-text-muted dark:text-text-dark-muted"
+                        :title="tx.origin === ORIGIN_AUTO_PROVISION ? PROVISION_HINT : undefined"
+                      >{{ originLabel(tx.origin) }}</span>
                     </td>
                     <td class="px-4 py-2.5">
                       <span v-if="tx.asset_key === 'EUR'" class="text-text-muted dark:text-text-dark-muted">—</span>
@@ -1824,7 +1810,7 @@ onMounted(async () => {
                       <BaseButton v-if="tx.asset_key !== 'EUR'" size="sm" variant="ghost" :aria-label="`Modifier la transaction ${tx.type} du ${formatDateShort(tx.executed_at)}`" @click="openEditTransaction(tx)">
                         <Pencil class="w-4 h-4" />
                       </BaseButton>
-                      <BaseButton v-else-if="tx.type !== 'WITHDRAW'" size="sm" variant="ghost" :aria-label="`Modifier l'opération en euros du ${formatDateShort(tx.executed_at)}`" @click="openEditEurRow(tx)">
+                      <BaseButton v-else-if="tx.type !== 'WITHDRAW' && tx.origin !== ORIGIN_AUTO_PROVISION" size="sm" variant="ghost" :aria-label="`Modifier l'opération en euros du ${formatDateShort(tx.executed_at)}`" @click="openEditEurRow(tx)">
                         <Pencil class="w-4 h-4" />
                       </BaseButton>
                     </td>
@@ -1861,7 +1847,9 @@ onMounted(async () => {
                   </span>
                 </div>
                 <div class="flex items-center justify-between gap-2 text-xs text-text-muted dark:text-text-dark-muted">
-                  <span class="whitespace-nowrap">{{ formatDateShort(tx.executed_at) }}</span>
+                  <span class="whitespace-nowrap">
+                    {{ formatDateShort(tx.executed_at) }}<template v-if="originLabel(tx.origin)"> · {{ originLabel(tx.origin) }}</template>
+                  </span>
                   <div class="flex items-center gap-2">
                     <span v-if="tx.asset_key !== 'EUR'" class="font-mono whitespace-nowrap">
                       {{ formatNumber(tx.amount, 4) }} × {{ formatCurrency(tx.price_per_unit) }}
@@ -1870,7 +1858,7 @@ onMounted(async () => {
                     <BaseButton v-if="tx.asset_key !== 'EUR'" size="sm" variant="ghost" :aria-label="`Modifier la transaction ${tx.type} du ${formatDateShort(tx.executed_at)}`" @click="openEditTransaction(tx)">
                       <Pencil class="w-4 h-4" />
                     </BaseButton>
-                    <BaseButton v-else-if="tx.type !== 'WITHDRAW'" size="sm" variant="ghost" :aria-label="`Modifier l'opération en euros du ${formatDateShort(tx.executed_at)}`" @click="openEditEurRow(tx)">
+                    <BaseButton v-else-if="tx.type !== 'WITHDRAW' && tx.origin !== ORIGIN_AUTO_PROVISION" size="sm" variant="ghost" :aria-label="`Modifier l'opération en euros du ${formatDateShort(tx.executed_at)}`" @click="openEditEurRow(tx)">
                       <Pencil class="w-4 h-4" />
                     </BaseButton>
                   </div>
@@ -2237,22 +2225,12 @@ onMounted(async () => {
       @close="priceChartAsset = null"
     />
 
-    <!-- ── CSV Import Modal ────────────────────────────── -->
-    <CsvImportModal
-      :open="showCsvImportModal"
-      :account-id="csvImportAccountId || ''"
-      asset-type="stocks"
-      :accounts="stocks.accounts"
-      :on-import="handleCsvImport"
-      @update:account-id="id => csvImportAccountId = id"
-      @close="showCsvImportModal = false"
-    />
-
     <!-- ── Platform Import Modal (unified, brokers) ────── -->
     <PlatformImportModal
       :open="showPlatformImportModal"
       category="stock"
       :accounts="stocks.accounts"
+      :initial-source-id="platformImportSourceId"
       v-model:accountId="platformImportAccountId"
       @close="showPlatformImportModal = false"
       @imported="handlePlatformImported"
