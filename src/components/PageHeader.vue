@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import BetaBadge from './BetaBadge.vue'
+
 interface Props {
   title: string
   description?: string
   /** Icon-only actions: small enough to stay on the title row at every width. */
   inlineActions?: boolean
+  /** Shows a « Bêta » mark next to the title. */
+  beta?: boolean
 }
 
 defineProps<Props>()
@@ -16,7 +20,10 @@ defineProps<Props>()
       :class="inlineActions ? 'flex-row items-start justify-between' : 'flex-col sm:flex-row'"
     >
       <div class="min-w-0">
-        <h1 class="text-xl sm:text-2xl font-bold text-text-main dark:text-text-dark-main">{{ title }}</h1>
+        <h1 class="flex items-center gap-2 text-xl sm:text-2xl font-bold text-text-main dark:text-text-dark-main">
+          {{ title }}
+          <BetaBadge v-if="beta" />
+        </h1>
         <p v-if="description" class="mt-1 text-sm text-text-muted dark:text-text-dark-muted">
           {{ description }}
         </p>

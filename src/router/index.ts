@@ -122,6 +122,13 @@ const routes = [
   {
     path: '/analyse',
     name: 'analysis',
+    // Opt-in while in beta: switched off, the page sends the user to the
+    // switch rather than computing an analysis they did not ask for.
+    beforeEnter: async () => {
+      const settings = useSettingsStore()
+      if (!settings.settings) await settings.fetchSettings()
+      return settings.settings?.analysis_module_enabled ? true : { name: 'settings', query: { tab: 'modules' } }
+    },
     component: Analysis,
     meta: { requiresAuth: true },
   },

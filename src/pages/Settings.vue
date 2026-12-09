@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { nextTick, onMounted, ref, watch, toRef } from 'vue'
+import { computed, nextTick, onMounted, ref, watch, toRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Landmark, LayoutGrid, Lock, Microscope, User, Users, Sparkles } from 'lucide-vue-next'
 import { useSettingsStore } from '@/stores/settings'
@@ -37,6 +37,18 @@ const tabs: Tab[] = [
 ]
 
 const DEFAULT_TAB = 'general'
+
+// The analysis tab configures a page the user has not switched on: it only
+// shows once the module is enabled.
+const analysisEnabled = computed(() => settingsStore.settings?.analysis_module_enabled === true)
+const visibleTabs = computed(() => tabs.filter(t => t.id !== 'analyse' || analysisEnabled.value))
+
+watch(
+  () => [settingsStore.settings, analysisEnabled.value] as const,
+  ([settings, enabled]) => {
+    if (settings && !enabled && activeTab.value === 'analyse') activeTab.value = 'modules'
+  },
+)
 
 function resolveTab(value: unknown): string {
   return typeof value === 'string' && tabs.some(t => t.id === value) ? value : DEFAULT_TAB
@@ -93,7 +105,7 @@ onMounted(async () => {
         <!-- Desktop: pill nav, no card wrapper -->
         <nav class="hidden lg:flex flex-col gap-0.5 px-1">
           <button
-            v-for="tab in tabs"
+            v-for="tab in visibleTabs"
             :key="tab.id"
             :aria-current="activeTab === tab.id ? 'true' : undefined"
             @click="setTab(tab.id)"
@@ -118,7 +130,7 @@ onMounted(async () => {
           class="lg:hidden -mx-4 px-4 flex gap-1.5 overflow-x-auto hide-scrollbar"
         >
           <button
-            v-for="tab in tabs"
+            v-for="tab in visibleTabs"
             :key="tab.id"
             :data-tab="tab.id"
             :aria-current="activeTab === tab.id ? 'true' : undefined"

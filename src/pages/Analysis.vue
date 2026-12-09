@@ -134,6 +134,7 @@ onMounted(async () => {
   <div>
     <PageHeader
       title="Analyse"
+      beta
       description="Ce que vos données disent de votre comportement d'investisseur"
     >
       <template #actions>

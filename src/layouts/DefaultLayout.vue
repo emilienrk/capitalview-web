@@ -8,6 +8,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useRouter } from 'vue-router'
 import { useSwipe } from '@/composables/useSwipe'
 import CvLogo from '@/components/CvLogo.vue'
+import BetaBadge from '@/components/BetaBadge.vue'
 import BaseToasts from '@/components/base/BaseToasts.vue'
 import { useSettingsStore } from '@/stores/settings'
 
@@ -36,6 +37,7 @@ interface NavItem {
   label: string
   to: string
   icon: Component
+  beta?: boolean
 }
 
 const BASE_NAV_ITEMS: NavItem[] = [
@@ -68,6 +70,7 @@ const BASE_NAV_ITEMS: NavItem[] = [
     label: 'Analyse',
     to: '/analyse',
     icon: Microscope,
+    beta: true,
   },
   {
     label: 'Patrimoine',
@@ -103,7 +106,7 @@ const navItems = computed<NavItem[]>(() => {
 
   items.push(byPath('/stock'))
   items.push(byPath('/placements'))
-  items.push(byPath('/analyse'))
+  if (s?.analysis_module_enabled) items.push(byPath('/analyse'))
 
   if (s?.crypto_module_enabled) items.push(CRYPTO_NAV_ITEM)
 
@@ -181,6 +184,7 @@ onMounted(async () => {
         >
           <component :is="item.icon" class="w-5 h-5 shrink-0" :stroke-width="1.5" />
           {{ item.label }}
+          <BetaBadge v-if="item.beta" class="ml-auto" />
         </router-link>
       </nav>
 

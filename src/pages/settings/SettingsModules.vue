@@ -4,6 +4,7 @@ import { Bitcoin, LayoutGrid } from 'lucide-vue-next'
 import { ref, watch } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
 import { BaseHelpPopover, BaseSkeleton, BaseToggle } from '@/components'
+import BetaBadge from '@/components/BetaBadge.vue'
 import SettingsSection from './SettingsSection.vue'
 import type { UserSettingsUpdate } from '@/types'
 import { toastWhileSet } from '@/composables/useToast'
@@ -14,6 +15,7 @@ const settingsStore = useSettingsStore()
 const bankModuleEnabled = ref(true)
 const cashflowModuleEnabled = ref(true)
 const wealthModuleEnabled = ref(true)
+const analysisModuleEnabled = ref(false)
 
 // Crypto settings
 const cryptoModuleEnabled = ref(false)
@@ -29,6 +31,7 @@ function syncFromStore(): void {
   bankModuleEnabled.value = settings.bank_module_enabled ?? true
   cashflowModuleEnabled.value = settings.cashflow_module_enabled ?? true
   wealthModuleEnabled.value = settings.wealth_module_enabled ?? true
+  analysisModuleEnabled.value = settings.analysis_module_enabled ?? false
   cryptoModuleEnabled.value = settings.crypto_module_enabled
   cryptoAutoDeposits.value = settings.crypto_auto_deposits ?? false
   cryptoMode.value = settings.crypto_mode
@@ -102,6 +105,22 @@ async function save(patch: UserSettingsUpdate): Promise<void> {
               v-model="wealthModuleEnabled"
               aria-label="Activer le module Patrimoine"
               @update:model-value="save({ wealth_module_enabled: $event })"
+            />
+          </div>
+
+          <!-- Analyse (beta, opt-in) -->
+          <div class="flex items-center justify-between pt-4 border-t border-surface-border dark:border-surface-dark-border">
+            <div>
+              <p class="flex items-center gap-2 font-medium text-text-main dark:text-text-dark-main">
+                Analyse
+                <BetaBadge />
+              </p>
+              <p class="text-sm text-text-muted dark:text-text-dark-muted">Affiche l'analyse de votre comportement d'investisseur ; ses chiffres peuvent encore évoluer</p>
+            </div>
+            <BaseToggle
+              v-model="analysisModuleEnabled"
+              aria-label="Activer le module Analyse"
+              @update:model-value="save({ analysis_module_enabled: $event })"
             />
           </div>
         </div>

@@ -1909,6 +1909,8 @@ export interface UserSettingsUpdate {
   bank_question_threshold?: number
   cashflow_module_enabled?: boolean
   wealth_module_enabled?: boolean
+  /** Opt-in while /analyse is in beta. */
+  analysis_module_enabled?: boolean
   ai_feature_enabled?: boolean
   open_banking_enabled?: boolean
   ai_vision_provider?: string | null
@@ -1943,6 +1945,7 @@ export interface UserSettingsResponse {
   bank_question_threshold: number
   cashflow_module_enabled: boolean
   wealth_module_enabled: boolean
+  analysis_module_enabled: boolean
   ai_feature_enabled: boolean
   open_banking_enabled: boolean
   ai_vision_provider: string | null
