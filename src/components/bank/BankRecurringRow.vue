@@ -461,6 +461,7 @@ function today(): string {
             <div v-else class="flex flex-wrap items-center gap-2">
               <div v-if="item.state !== 'refused'" class="w-40">
                 <BaseSelect
+                  size="sm"
                   :model-value="natureChoice"
                   :options="natureOptions"
                   placeholder="À classer"
@@ -469,14 +470,14 @@ function today(): string {
                   @update:model-value="setNature"
                 />
               </div>
-              <BaseButton v-if="item.state !== 'refused'" size="sm" variant="outline" :disabled="busy" @click="startRename">
+              <BaseButton v-if="item.state !== 'refused'" size="sm" variant="subtle" :disabled="busy" @click="startRename">
                 Renommer
               </BaseButton>
               <template v-if="counted">
-                <BaseButton v-if="item.ended_on" size="sm" variant="outline" :disabled="busy" @click="setEnded(null)">
+                <BaseButton v-if="item.ended_on" size="sm" variant="subtle" :disabled="busy" @click="setEnded(null)">
                   {{ income ? 'Pas terminé' : 'Pas résilié' }}
                 </BaseButton>
-                <BaseButton v-else-if="!ended" size="sm" variant="outline" :disabled="busy" @click="setEnded(today())">
+                <BaseButton v-else-if="!ended" size="sm" variant="subtle" :disabled="busy" @click="setEnded(today())">
                   {{ income ? "Il s'est arrêté" : "Je l'ai résilié" }}
                 </BaseButton>
                 <BaseButton size="sm" variant="ghost" :disabled="busy" @click="decide('refuse')">
@@ -487,6 +488,7 @@ function today(): string {
                    one series, which the detection saw as two. -->
               <div v-if="item.state !== 'refused' && mergeOptions.length" class="w-48">
                 <BaseSelect
+                  size="sm"
                   :model-value="undefined"
                   :options="mergeOptions"
                   placeholder="Fusionner avec…"
@@ -497,7 +499,7 @@ function today(): string {
               </div>
               <BaseButton
                 v-if="item.state === 'refused' && item.id"
-                size="sm" variant="outline" :disabled="busy"
+                size="sm" variant="subtle" :disabled="busy"
                 @click="act(() => store.remove(item.id!))"
               >
                 Annuler le refus

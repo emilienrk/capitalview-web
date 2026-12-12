@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { LoaderCircle } from 'lucide-vue-next'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger'
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'subtle' | 'ghost' | 'danger'
 export type ButtonSize = 'sm' | 'md' | 'lg'
 
 interface Props {
@@ -29,17 +29,23 @@ const props = withDefaults(defineProps<Props>(), {
   icon: false,
 })
 
+// Each variant says its own border: `subtle` takes the 1px border of a field,
+// so it sits at a select's height beside one.
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary hover:bg-primary-hover active:bg-primary-active text-primary-content shadow-sm',
+    'border-2 border-transparent bg-primary hover:bg-primary-hover active:bg-primary-active text-primary-content shadow-sm',
   secondary:
-    'bg-secondary hover:bg-secondary-hover text-secondary-content',
+    'border-2 border-transparent bg-secondary hover:bg-secondary-hover text-secondary-content',
+  // Both border colours, as before the borders moved into the variants: the
+  // transparent one has always won, so no page changes look.
   outline:
-    'border-2 border-primary text-primary hover:bg-primary/5 dark:hover:bg-primary/10',
+    'border-2 border-transparent border-primary text-primary hover:bg-primary/5 dark:hover:bg-primary/10',
+  subtle:
+    'border border-surface-border dark:border-surface-dark-border bg-surface dark:bg-surface-dark text-text-main dark:text-text-dark-main hover:bg-surface-active dark:hover:bg-surface-dark-hover',
   ghost:
-    'text-text-body dark:text-text-dark-body hover:bg-surface-active dark:hover:bg-surface-dark-hover',
+    'border-2 border-transparent text-text-body dark:text-text-dark-body hover:bg-surface-active dark:hover:bg-surface-dark-hover',
   danger:
-    'bg-danger hover:bg-danger/90 text-danger-content',
+    'border-2 border-transparent bg-danger hover:bg-danger/90 text-danger-content',
 }
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -69,7 +75,7 @@ const paddingClasses = computed(() => {
     :type="props.to ? undefined : props.type"
     :disabled="props.to ? undefined : props.disabled || props.loading"
     :class="[
-      'inline-flex items-center justify-center gap-2 font-semibold rounded-button border-2 border-transparent transition duration-150 ease-out',
+      'inline-flex items-center justify-center gap-2 font-semibold rounded-button transition duration-150 ease-out',
       'focus:outline-none focus:ring-2 focus:ring-primary/30 focus:ring-offset-1',
       'disabled:opacity-50 disabled:cursor-not-allowed',
       variantClasses[props.variant],

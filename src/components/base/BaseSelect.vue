@@ -14,12 +14,15 @@ interface Props {
   disabled?: boolean
   required?: boolean
   id?: string
+  /** `sm` sits at a small button's height, in a row of actions. */
+  size?: 'sm' | 'md'
 }
 
 const props = withDefaults(defineProps<Props>(), {
   placeholder: 'Sélectionner...',
   disabled: false,
   required: false,
+  size: 'md',
 })
 
 const emit = defineEmits<{
@@ -51,7 +54,10 @@ function onChange(event: Event): void {
       @change="onChange"
       :class="[
         // Room on the right for the native arrow, which a long option would run under.
-        'w-full pl-4 pr-10 py-2.5 rounded-input border bg-surface dark:bg-surface-dark transition duration-150',
+        'w-full border bg-surface dark:bg-surface-dark transition duration-150',
+        props.size === 'sm'
+          ? 'pl-3 pr-8 py-1.5 text-sm font-semibold rounded-button'
+          : 'pl-4 pr-10 py-2.5 rounded-input',
         'text-text-main dark:text-text-dark-main',
         'focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary',
         'disabled:opacity-50 disabled:cursor-not-allowed',
