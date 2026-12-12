@@ -157,30 +157,32 @@ function closeOtherAccountsHint(): void {
     <!-- Bank History Chart -->
     <BaseCard v-if="bank.summary?.accounts?.length" class="mb-6">
       <template #header>
-        <div class="flex items-start sm:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h3 class="text-lg font-semibold text-text-main dark:text-text-dark-main">
             {{ chartSlide === 'month' ? 'Dépenses du mois' : 'Évolution du solde' }}
           </h3>
-          <ChartPerformanceBadge v-if="chartSlide !== 'month'" :performance="chartPerformance" />
-          <ChartToolsMenu
-            v-else-if="realCashflow.current"
-            no-fullscreen
-            :has-recurring="!!realCashflow.current.without_recurring"
-            :without-recurring="withoutRecurring"
-            @update:without-recurring="withoutRecurring = $event"
-            @download="pace?.download()"
-          />
-        </div>
-        <div class="mt-3 flex items-center gap-1 min-w-0">
-          <BaseButton icon size="sm" variant="ghost" class="shrink-0" @click="prevChartSlide">
-            <ChevronLeft class="w-4 h-4" />
-          </BaseButton>
-          <p class="text-xs font-medium text-text-main dark:text-text-dark-main truncate">
-            {{ chartSlideLabel }}
-          </p>
-          <BaseButton icon size="sm" variant="ghost" class="shrink-0" @click="nextChartSlide">
-            <ChevronRight class="w-4 h-4" />
-          </BaseButton>
+          <div class="flex items-center gap-2 min-w-0 ml-auto">
+            <div class="flex items-center gap-0.5 min-w-0">
+              <BaseButton icon size="sm" variant="ghost" class="shrink-0" @click="prevChartSlide">
+                <ChevronLeft class="w-4 h-4" />
+              </BaseButton>
+              <p class="text-xs font-medium text-text-main dark:text-text-dark-main truncate">
+                {{ chartSlideLabel }}
+              </p>
+              <BaseButton icon size="sm" variant="ghost" class="shrink-0" @click="nextChartSlide">
+                <ChevronRight class="w-4 h-4" />
+              </BaseButton>
+            </div>
+            <ChartPerformanceBadge v-if="chartSlide !== 'month'" :performance="chartPerformance" />
+            <ChartToolsMenu
+              v-else-if="realCashflow.current"
+              no-fullscreen
+              :has-recurring="!!realCashflow.current.without_recurring"
+              :without-recurring="withoutRecurring"
+              @update:without-recurring="withoutRecurring = $event"
+              @download="pace?.download()"
+            />
+          </div>
         </div>
       </template>
       <div v-if="chartSlide === 'month' && realCashflow.current" v-on="chartSwipe">
