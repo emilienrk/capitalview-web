@@ -15,6 +15,7 @@ function stored<T extends string>(key: string, fallback: T, allowed: readonly T[
 const flowsSetting = stored('chart_show_flows', 'true', ['true', 'false'] as const)
 const legendSetting = stored('chart_show_legend', 'true', ['true', 'false'] as const)
 const axisMode = stored<AxisMode>('chart_axis_mode', 'fit', ['fit', 'zero', 'log'])
+const withoutRecurringSetting = stored('chart_without_recurring', 'false', ['true', 'false'] as const)
 
 function flag(setting: Ref<'true' | 'false'>) {
   return computed({
@@ -30,6 +31,11 @@ function flag(setting: Ref<'true' | 'false'>) {
  * Full screen is a fixed overlay rather than the Fullscreen API, which iPhone
  * Safari only grants to videos.
  */
+/** The month's spending with or without the recurring payments, one setting wherever it is drawn. */
+export function useWithoutRecurring() {
+  return flag(withoutRecurringSetting)
+}
+
 export function useChartTools(chartRef: Ref<InstanceType<typeof VChart> | null>) {
   const fullscreen = ref(false)
 

@@ -16,6 +16,7 @@ import { useBankSection } from '@/composables/useBankSection'
 import { useFormatters } from '@/composables/useFormatters'
 import { usePrivacyMode } from '@/composables/usePrivacyMode'
 import { useDarkMode } from '@/composables/useDarkMode'
+import { useWithoutRecurring } from '@/composables/useChartTools'
 import {
   BaseCard, BaseButton, BaseAlert, BaseEmptyState, BaseSkeleton, BaseSegmentedControl,
   ChartPerformanceBadge,
@@ -23,6 +24,7 @@ import {
 import HistoryLineChart from '@/components/charts/HistoryLineChart.vue'
 import BankAccountCard from '@/components/bank/BankAccountCard.vue'
 import RealCashflowPace from '@/components/cashflow/RealCashflowPace.vue'
+import ChartToolsMenu from '@/components/charts/ChartToolsMenu.vue'
 
 const bank = useBankStore()
 const realCashflow = useRealCashflowStore()
@@ -46,6 +48,9 @@ const hasMonth = computed(() => {
   const current = realCashflow.current
   return current !== null && (Number(current.spent_to_date) > 0 || current.median_to_date !== null)
 })
+const withoutRecurring = useWithoutRecurring()
+const pace = ref<InstanceType<typeof RealCashflowPace> | null>(null)
+
 const chartSlides = computed<Array<{ key: BankChartSlide; label: string }>>(() => [
   ...(hasMonth.value ? [{ key: 'month' as const, label: 'Mois en cours' }] : []),
   { key: 'total', label: 'Total du cash' },
@@ -157,6 +162,14 @@ function closeOtherAccountsHint(): void {
             {{ chartSlide === 'month' ? 'Dépenses du mois' : 'Évolution du solde' }}
           </h3>
           <ChartPerformanceBadge v-if="chartSlide !== 'month'" :performance="chartPerformance" />
+          <ChartToolsMenu
+            v-else-if="realCashflow.current"
+            no-fullscreen
+            :has-recurring="!!realCashflow.current.without_recurring"
+            :without-recurring="withoutRecurring"
+            @update:without-recurring="withoutRecurring = $event"
+            @download="pace?.download()"
+          />
         </div>
         <div class="mt-3 flex items-center gap-1 min-w-0">
           <BaseButton icon size="sm" variant="ghost" class="shrink-0" @click="prevChartSlide">
@@ -171,7 +184,7 @@ function closeOtherAccountsHint(): void {
         </div>
       </template>
       <div v-if="chartSlide === 'month' && realCashflow.current" v-on="chartSwipe">
-        <RealCashflowPace :data="realCashflow.current" :is-dark="isDark" />
+        <RealCashflowPace ref="pace" :data="realCashflow.current" :is-dark="isDark" />
       </div>
       <div v-else-if="bank.historyLoading && !chartSeries.length" class="h-72 flex items-center justify-center">
         <BaseSkeleton variant="rect" width="100%" height="18rem" />

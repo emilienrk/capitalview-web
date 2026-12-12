@@ -953,19 +953,24 @@ export interface RealCashflowMonthDetail {
 }
 
 /** Response of GET /banking/real-cashflow/current — the month in progress, day by day. */
-export interface RealCashflowCurrent {
-  period: string
-  currency: string
-  day: number
+export interface RealCashflowPace {
   /** Pending card payments included. */
   spent_to_date: number
-  pending_to_date: number
   /** Over the last twelve completed months with operations; null without any. */
   median_to_date: number | null
   median_month: number | null
   projection: number | null
-  open_amount: number
   curve: Array<{ day: number; spent: number | null; median: number | null }>
+}
+
+export interface RealCashflowCurrent extends RealCashflowPace {
+  period: string
+  currency: string
+  day: number
+  pending_to_date: number
+  open_amount: number
+  /** The same with the counted recurring payments left out, the median months too; absent from an older API. */
+  without_recurring?: RealCashflowPace | null
   /** The due dates of active recurring payments still to come this month. */
   upcoming: RealCashflowUpcoming[]
   upcoming_amount: number

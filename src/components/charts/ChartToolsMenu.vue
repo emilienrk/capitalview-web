@@ -6,7 +6,9 @@ import BaseSegmentedControl from '@/components/base/BaseSegmentedControl.vue'
 import type { AxisMode } from '@/composables/useChartTools'
 
 const props = defineProps<{
-  fullscreen: boolean
+  fullscreen?: boolean
+  /** A chart that offers no full-screen view. */
+  noFullscreen?: boolean
   /** Only a chart that can mark money in and out offers the switch. */
   hasFlows?: boolean
   showFlows?: boolean
@@ -16,12 +18,16 @@ const props = defineProps<{
   /** The axis modes this chart can draw; fewer than two, and the choice is not offered. */
   axisModes?: AxisMode[]
   axisMode?: AxisMode
+  /** Only the month's spending offers to leave the recurring payments out. */
+  hasRecurring?: boolean
+  withoutRecurring?: boolean
 }>()
 
 const emit = defineEmits<{
   'update:showFlows': [value: boolean]
   'update:showLegend': [value: boolean]
   'update:axisMode': [value: AxisMode]
+  'update:withoutRecurring': [value: boolean]
   'toggle-fullscreen': []
   download: []
 }>()
@@ -83,7 +89,20 @@ const actionClass = 'w-full flex items-center gap-2.5 text-left px-4 py-2.5 text
             @update:model-value="emit('update:showLegend', $event)"
           />
         </label>
-        <button type="button" :class="actionClass" @click.stop="run(() => emit('toggle-fullscreen'))">
+        <label v-if="props.hasRecurring" :class="[rowClass, 'cursor-pointer']">
+          Hors récurrents
+          <BaseToggle
+            :model-value="!!props.withoutRecurring"
+            aria-label="Laisser les récurrents de côté"
+            @update:model-value="emit('update:withoutRecurring', $event)"
+          />
+        </label>
+        <button
+          v-if="!props.noFullscreen"
+          type="button"
+          :class="actionClass"
+          @click.stop="run(() => emit('toggle-fullscreen'))"
+        >
           <component :is="props.fullscreen ? Minimize2 : Maximize2" class="w-4 h-4 text-text-muted dark:text-text-dark-muted" />
           {{ props.fullscreen ? 'Quitter le plein écran' : 'Plein écran' }}
         </button>

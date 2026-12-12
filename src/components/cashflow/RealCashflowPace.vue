@@ -12,11 +12,12 @@ import { GridComponent, TooltipComponent } from 'echarts/components'
 import VChart from 'vue-echarts'
 
 import { useChartResize } from '@/composables/useChartResize'
+import { useChartTools, useWithoutRecurring } from '@/composables/useChartTools'
 import { chartAnimation, mixColor, useChartTheme } from '@/composables/useChartTheme'
 import { useFormatters } from '@/composables/useFormatters'
 import { usePrivacyMode } from '@/composables/usePrivacyMode'
 import { operationsSearch } from '@/utils/ledger'
-import type { RealCashflowCurrent, RealCashflowUpcoming } from '@/types'
+import type { RealCashflowCurrent, RealCashflowPace, RealCashflowUpcoming } from '@/types'
 
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent])
 
@@ -33,6 +34,16 @@ const { formatCurrency } = useFormatters()
 const { maskValue, privacyMode } = usePrivacyMode()
 const { chartRef, containerRef, canRenderChart } = useChartResize()
 const chartTheme = useChartTheme()
+const { downloadPng } = useChartTools(chartRef)
+const withoutRecurring = useWithoutRecurring()
+
+/** What the figures and curves read: everything, or the recurring payments left out (R57). */
+const pace = computed<RealCashflowPace>(() =>
+  withoutRecurring.value && props.data.without_recurring ? props.data.without_recurring : props.data,
+)
+const leftOut = computed(() => pace.value !== props.data)
+
+defineExpose({ download: () => downloadPng(chartTheme.value.surface) })
 
 // An API older than recurring payments, or income, sends no due dates: nothing to come, not a crash.
 const upcoming = computed(() => props.data.upcoming ?? [])
@@ -48,7 +59,7 @@ function amount(value: number | null): string {
 
 /** Positive when ahead of the median month at this day. */
 const gap = computed(() =>
-  props.data.median_to_date === null ? null : Number(props.data.spent_to_date) - Number(props.data.median_to_date),
+  pace.value.median_to_date === null ? null : Number(pace.value.spent_to_date) - Number(pace.value.median_to_date),
 )
 
 const option = computed(() => {
@@ -63,7 +74,7 @@ const option = computed(() => {
     grid: { top: 12, left: 8, right: 8, bottom: 20, containLabel: false },
     xAxis: {
       type: 'category',
-      data: props.data.curve.map((point) => point.day),
+      data: pace.value.curve.map((point) => point.day),
       axisLabel: { color: textColor, fontSize: 10, interval: 4 },
       axisLine: { show: false },
       axisTick: { show: false },
@@ -76,7 +87,7 @@ const option = computed(() => {
       borderColor: theme.tooltipBorder,
       textStyle: { color: theme.tooltipText, fontSize: 12, fontFamily: theme.fontFamily },
       formatter: (params: Array<{ dataIndex: number }>) => {
-        const point = props.data.curve[params[0]?.dataIndex ?? -1]
+        const point = pace.value.curve[params[0]?.dataIndex ?? -1]
         if (!point) return ''
         const spent = point.spent === null ? '' : `<div>Ce mois : <strong>${format(Number(point.spent))}</strong></div>`
         const typical = point.median === null ? '' : `<div>Mois médian : <strong>${format(Number(point.median))}</strong></div>`
@@ -91,7 +102,7 @@ const option = computed(() => {
         smooth: true,
         lineStyle: { width: 1.5, type: 'dashed', color: textColor },
         areaStyle: { color: mixColor(theme.neutral, 'transparent', 12) },
-        data: props.data.curve.map((point) => (point.median === null ? null : Number(point.median))),
+        data: pace.value.curve.map((point) => (point.median === null ? null : Number(point.median))),
       },
       {
         name: 'Ce mois',
@@ -99,7 +110,7 @@ const option = computed(() => {
         showSymbol: false,
         smooth: true,
         lineStyle: { width: 2.5, color: theme.negative },
-        data: props.data.curve.map((point) => (point.spent === null ? null : Number(point.spent))),
+        data: pace.value.curve.map((point) => (point.spent === null ? null : Number(point.spent))),
       },
     ],
   }
@@ -110,16 +121,18 @@ const option = computed(() => {
   <div class="grid grid-cols-1 gap-4 items-center" :class="stacked ? '' : 'lg:grid-cols-5'">
     <div class="space-y-2" :class="stacked ? '' : 'lg:col-span-2'">
       <p class="text-2xl font-bold tabular-nums text-text-main dark:text-text-dark-main">
-        {{ amount(data.spent_to_date) }}
-        <span class="text-sm font-medium text-text-muted dark:text-text-dark-muted">dépensés au {{ data.day }}</span>
+        {{ amount(pace.spent_to_date) }}
+        <span class="text-sm font-medium text-text-muted dark:text-text-dark-muted">
+          dépensés au {{ data.day }}<template v-if="leftOut">, hors récurrents</template>
+        </span>
       </p>
       <template v-if="compact">
         <p v-if="gap !== null" class="text-sm text-text-muted dark:text-text-dark-muted">
           <span class="font-semibold tabular-nums">{{ gap > 0 ? '+' : '−' }}{{ amount(Math.abs(gap)) }}</span>
           face au mois médian
         </p>
-        <p v-if="data.projection !== null" class="text-sm text-text-muted dark:text-text-dark-muted">
-          Fin estimée <strong class="tabular-nums text-text-main dark:text-text-dark-main">{{ amount(data.projection) }}</strong>
+        <p v-if="pace.projection !== null" class="text-sm text-text-muted dark:text-text-dark-muted">
+          Fin estimée <strong class="tabular-nums text-text-main dark:text-text-dark-main">{{ amount(pace.projection) }}</strong>
         </p>
       </template>
       <!-- The median's own amount is the dashed curve: only the gap is spelled out. -->
@@ -127,19 +140,19 @@ const option = computed(() => {
         <span class="font-semibold tabular-nums">{{ gap > 0 ? '+' : '−' }}{{ amount(Math.abs(gap)) }}</span>
         face à un mois médian au même jour
       </p>
-      <p v-if="!compact && data.projection !== null" class="text-sm text-text-main dark:text-text-dark-main">
-        Fin de mois estimée : <strong class="tabular-nums">{{ amount(data.projection) }}</strong>
-        <span v-if="data.median_month !== null" class="text-text-muted dark:text-text-dark-muted">
-          · médian {{ amount(data.median_month) }}
+      <p v-if="!compact && pace.projection !== null" class="text-sm text-text-main dark:text-text-dark-main">
+        Fin de mois estimée : <strong class="tabular-nums">{{ amount(pace.projection) }}</strong>
+        <span v-if="pace.median_month !== null" class="text-text-muted dark:text-text-dark-muted">
+          · médian {{ amount(pace.median_month) }}
         </span>
       </p>
       <!-- An income still to come lowers nothing above: it only shares the footnote line. -->
       <p
-        v-if="!compact && (Number(data.pending_to_date) || upcoming.length || upcomingIncome.length)"
+        v-if="!compact && ((!leftOut && (Number(data.pending_to_date) || upcoming.length)) || upcomingIncome.length)"
         class="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-text-muted dark:text-text-dark-muted"
       >
-        <span v-if="Number(data.pending_to_date)">dont {{ amount(data.pending_to_date) }} en attente</span>
-        <span v-if="upcoming.length" :title="dueList(upcoming)">
+        <span v-if="!leftOut && Number(data.pending_to_date)">dont {{ amount(data.pending_to_date) }} en attente</span>
+        <span v-if="!leftOut && upcoming.length" :title="dueList(upcoming)">
           {{ upcoming.length }} prélèvement{{ upcoming.length > 1 ? 's' : '' }} à venir, {{ amount(data.upcoming_amount) }}
         </span>
         <span v-if="upcomingIncome.length" :title="dueList(upcomingIncome)">
