@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * The search's filters: the period always in sight, the rest folded behind
- * one button on a phone. Every change replaces the whole filter object, so the
- * page's URL follows it.
+ * The search's filters: the period and the search always in sight, the rest
+ * folded behind one button, the filters set listed as chips. Every change
+ * replaces the whole filter object, so the page's URL follows it.
  */
 import { computed, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, Search, SlidersHorizontal, X } from 'lucide-vue-next'
@@ -29,7 +29,6 @@ function update(patch: Partial<LedgerFilters>): void {
 
 const presets: Array<{ label: string; value: PeriodPreset }> = [
   { label: 'Ce mois', value: 'month' },
-  { label: 'Mois dernier', value: 'last-month' },
   { label: '3 mois', value: '3m' },
   { label: '12 mois', value: '12m' },
   { label: 'Cette année', value: 'ytd' },
@@ -110,6 +109,8 @@ function clearAll(): void {
 }
 
 const open = ref(false)
+/** What the folded panel holds: the search has its own field and chip. */
+const folded = computed(() => active.value.filter((item) => item.key !== 'q').length)
 const chip = (on: boolean) => [
   'shrink-0 px-3 py-1.5 rounded-button text-xs sm:text-sm font-medium transition-colors whitespace-nowrap',
   on
@@ -120,40 +121,28 @@ const chip = (on: boolean) => [
 
 <template>
   <div class="space-y-3">
-    <div class="flex flex-col xl:flex-row xl:items-center gap-3">
+    <div class="flex flex-col lg:flex-row lg:items-center gap-3">
       <div class="-mx-1 px-1 overflow-x-auto shrink-0">
         <!-- Its own width, scrolled on a phone: squeezed, each label broke over two lines. -->
         <div class="w-max whitespace-nowrap">
           <BaseSegmentedControl :model-value="filters.preset" :options="presets" size="sm" @update:model-value="choosePreset" />
         </div>
       </div>
-      <div class="grid grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto] xl:flex items-center gap-1">
+      <div class="flex items-center gap-1 lg:ml-auto">
         <BaseButton icon size="sm" variant="ghost" aria-label="Période précédente" :disabled="!range" @click="move(-1)">
           <ChevronLeft class="w-4 h-4" />
         </BaseButton>
-        <input
-          type="month"
-          aria-label="Début"
-          :value="range?.from ?? ''"
-          class="w-full xl:w-40 min-w-0 px-2 py-1.5 rounded-input border border-surface-border dark:border-surface-dark-border bg-surface dark:bg-surface-dark text-sm text-text-main dark:text-text-dark-main"
-          @change="setBound('from', ($event.target as HTMLInputElement).value)"
-        />
-        <span class="text-text-muted dark:text-text-dark-muted">→</span>
-        <input
-          type="month"
-          aria-label="Fin"
-          :value="range?.to ?? ''"
-          class="w-full xl:w-40 min-w-0 px-2 py-1.5 rounded-input border border-surface-border dark:border-surface-dark-border bg-surface dark:bg-surface-dark text-sm text-text-main dark:text-text-dark-main"
-          @change="setBound('to', ($event.target as HTMLInputElement).value)"
-        />
+        <p class="min-w-40 text-center text-sm font-medium capitalize text-text-main dark:text-text-dark-main">
+          <template v-if="range">
+            {{ range.from === range.to ? monthLabel(range.from, 'long') : `${monthLabel(range.from, 'short')} – ${monthLabel(range.to, 'short')}` }}
+          </template>
+          <template v-else>Tout l'historique</template>
+        </p>
         <BaseButton icon size="sm" variant="ghost" aria-label="Période suivante" :disabled="!canMoveForward" @click="move(1)">
           <ChevronRight class="w-4 h-4" />
         </BaseButton>
       </div>
     </div>
-    <p v-if="range" class="-mt-1 text-xs text-text-muted dark:text-text-dark-muted capitalize">
-      {{ range.from === range.to ? monthLabel(range.from, 'long') : `${monthLabel(range.from, 'long')} – ${monthLabel(range.to, 'long')}` }}
-    </p>
 
     <div class="flex items-center gap-2">
       <div class="relative flex-1">
@@ -166,13 +155,13 @@ const chip = (on: boolean) => [
           class="w-full pl-10 pr-4 py-2.5 rounded-input border border-surface-border dark:border-surface-dark-border bg-surface dark:bg-surface-dark text-text-main dark:text-text-dark-main placeholder:text-text-muted/50 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-sm"
         />
       </div>
-      <BaseButton variant="outline" size="sm" class="lg:hidden shrink-0" :aria-expanded="open" @click="open = !open">
-        <SlidersHorizontal class="w-4 h-4 mr-1.5" /> Filtres<template v-if="active.length"> ({{ active.length }})</template>
+      <BaseButton :variant="open || folded ? 'secondary' : 'outline'" size="sm" class="shrink-0" :aria-expanded="open" @click="open = !open">
+        <SlidersHorizontal class="w-4 h-4 mr-1.5" /> Filtres<template v-if="folded"> ({{ folded }})</template>
       </BaseButton>
     </div>
 
-    <div :class="['space-y-3', open ? 'block' : 'hidden lg:block']">
-      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+    <div v-if="open" class="space-y-4 rounded-card border border-surface-border dark:border-surface-dark-border p-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <p class="mb-1.5 text-xs font-medium text-text-muted dark:text-text-dark-muted">Comptes</p>
           <div class="flex flex-wrap gap-1.5">
@@ -203,14 +192,15 @@ const chip = (on: boolean) => [
             </button>
           </div>
         </div>
-        <div class="space-y-2">
-          <BaseSelect
-            :model-value="filters.direction"
-            :options="directionOptions"
-            aria-label="Sens"
-            @update:model-value="(value) => update({ direction: (value ?? 'all') as LedgerFilters['direction'] })"
-          />
-          <div class="flex items-center gap-2">
+        <div>
+          <p class="mb-1.5 text-xs font-medium text-text-muted dark:text-text-dark-muted">Sens et montant</p>
+          <div class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2">
+            <BaseSelect
+              :model-value="filters.direction"
+              :options="directionOptions"
+              aria-label="Sens"
+              @update:model-value="(value) => update({ direction: (value ?? 'all') as LedgerFilters['direction'] })"
+            />
             <input
               type="text"
               inputmode="decimal"
@@ -228,6 +218,26 @@ const chip = (on: boolean) => [
               :value="filters.max ?? ''"
               class="w-full px-3 py-2 rounded-input border border-surface-border dark:border-surface-dark-border bg-surface dark:bg-surface-dark text-sm text-text-main dark:text-text-dark-main"
               @change="update({ max: readAmount($event) })"
+            />
+          </div>
+        </div>
+        <div>
+          <p class="mb-1.5 text-xs font-medium text-text-muted dark:text-text-dark-muted">Période personnalisée</p>
+          <div class="flex items-center gap-2">
+            <input
+              type="month"
+              aria-label="Début"
+              :value="range?.from ?? ''"
+              class="w-full min-w-0 px-2 py-1.5 rounded-input border border-surface-border dark:border-surface-dark-border bg-surface dark:bg-surface-dark text-sm text-text-main dark:text-text-dark-main"
+              @change="setBound('from', ($event.target as HTMLInputElement).value)"
+            />
+            <span class="text-text-muted dark:text-text-dark-muted">→</span>
+            <input
+              type="month"
+              aria-label="Fin"
+              :value="range?.to ?? ''"
+              class="w-full min-w-0 px-2 py-1.5 rounded-input border border-surface-border dark:border-surface-dark-border bg-surface dark:bg-surface-dark text-sm text-text-main dark:text-text-dark-main"
+              @change="setBound('to', ($event.target as HTMLInputElement).value)"
             />
           </div>
         </div>

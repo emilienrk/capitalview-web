@@ -36,6 +36,8 @@ export interface LedgerEntry {
   counted: boolean
   question: BankReviewKind | null
   open: boolean
+  /** The bank's interest on a regulated savings account (R46, read by the API). */
+  isInterest: boolean
   /** Label, counterpart and account, folded for searching. */
   haystack: string
 }
@@ -175,6 +177,7 @@ export function hydrate(ledger: BankLedger): LedgerEntry[] {
       counted: row.counted,
       question: row.question,
       open: row.open,
+      isInterest: row.is_interest ?? false,
       haystack: fold(`${label} ${group.name} ${account.name}`),
     }
   })
@@ -303,29 +306,6 @@ export function summarize(entries: LedgerEntry[], direction: Direction = 'all'):
     averageTicket: entries.length ? tickets.reduce((sum, value) => sum + value, 0) / entries.length : 0,
     medianTicket: median(tickets),
     openAmount,
-  }
-}
-
-export interface Comparison {
-  range: PeriodRange
-  total: number
-  change: number | null
-}
-
-function compared(entries: LedgerEntry[], filters: LedgerFilters, range: PeriodRange, currency: string, total: number): Comparison {
-  const previous = summarize(applyFilters(entries, filters, range, currency), filters.direction).total
-  return { range, total: previous, change: previous === 0 ? null : ((total - previous) / Math.abs(previous)) * 100 }
-}
-
-/** The same filters over the period just before, and over the same months a year earlier. */
-export function comparePeriods(
-  entries: LedgerEntry[], filters: LedgerFilters, range: PeriodRange | null, currency: string,
-): { previous: Comparison; lastYear: Comparison } | null {
-  if (range === null) return null
-  const total = summarize(applyFilters(entries, filters, range, currency), filters.direction).total
-  return {
-    previous: compared(entries, filters, shiftRange(range, -1), currency, total),
-    lastYear: compared(entries, filters, { from: shiftPeriod(range.from, -12), to: shiftPeriod(range.to, -12) }, currency, total),
   }
 }
 

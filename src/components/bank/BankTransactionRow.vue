@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** One operation in the Opérations tab, grouped under its day or listed by amount. */
 import { computed, ref, watch } from 'vue'
-import { ArrowLeftRight, Check, Link2, Pencil, Repeat, Trash2, TrendingUp, Undo2, Unlink } from 'lucide-vue-next'
+import { ArrowLeftRight, Check, Link2, Pencil, Percent, Repeat, Trash2, TrendingUp, Undo2, Unlink } from 'lucide-vue-next'
 
 import { BaseBadge, BaseButton } from '@/components'
 import BankAnswerButton from '@/components/bank/BankAnswerButton.vue'
@@ -39,6 +39,8 @@ const props = defineProps<{
   stakeAmount?: string
   /** What differs from the deposit or withdrawal facing it, already formatted. */
   contributionNote?: string
+  /** The yearly interest a savings account is credited with. */
+  interest?: boolean
 }>()
 
 /** What the answer moves, said when the label weighs more than this operation. Formatted, privacy included. */
@@ -228,6 +230,9 @@ const SEPARATED_TITLE = 'Vous avez séparé ce libellé : chaque opération se c
         <Repeat class="inline w-3 h-3 mr-1 -mt-px" />
         Récurrent<template v-if="roleNote(tx.recurring.role, tx.recurring.direction)"> · {{ roleNote(tx.recurring.role, tx.recurring.direction) }}</template>
       </BaseBadge>
+      <span v-if="interest" class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold bg-primary text-primary-content">
+        <Percent class="inline w-3 h-3 mr-1 -mt-px" />Intérêts
+      </span>
       <BaseBadge v-if="tx.is_pending" variant="warning">En attente</BaseBadge>
       <BaseBadge v-if="tx.origin" variant="secondary" :title="ORIGIN_TITLES[tx.origin]">
         {{ ORIGIN_BADGES[tx.origin] }}

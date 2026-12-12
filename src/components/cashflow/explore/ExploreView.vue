@@ -6,7 +6,7 @@
  * reading the Réel view totals, which draws them over time.
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { Compass, Landmark } from 'lucide-vue-next'
+import { ChevronDown, Landmark } from 'lucide-vue-next'
 
 import { BaseAlert, BaseButton, BaseCard, BaseEmptyState, BaseSkeleton } from '@/components'
 import BankTypePicker from '@/components/bank/BankTypePicker.vue'
@@ -19,8 +19,8 @@ import { useBankStore } from '@/stores/bank'
 import { useLedgerStore } from '@/stores/ledger'
 import { CASHFLOW_TYPE_LABELS } from '@/utils/cashflowTypes'
 import {
-  DEFAULT_FILTERS, amountBandFilter, applyFilters, comparePeriods, groupBy, periodRange, periodsBetween,
-  shiftPeriod, shiftRange, summarize, toCsv, toPeriod, type Bucket, type LedgerEntry, type LedgerFilters,
+  amountBandFilter, applyFilters, groupBy, periodRange, shiftPeriod, shiftRange, summarize, toCsv, toPeriod,
+  type Bucket, type LedgerEntry, type LedgerFilters,
 } from '@/utils/ledger'
 import type { ExploreState } from '@/utils/ledger'
 import type { BankTransactionItem, BankTransactionTypeResult, CashflowType } from '@/types'
@@ -29,7 +29,7 @@ import { useToast } from '@/composables/useToast'
 const ledger = useLedgerStore()
 const bank = useBankStore()
 const toast = useToast()
-const { state, reset } = useExploreFilters()
+const { state } = useExploreFilters()
 
 onMounted(() => void ledger.fetchLedger())
 // A sync, an import or an answer rewrote how operations count.
@@ -47,11 +47,6 @@ const filters = computed({
 const range = computed(() => periodRange(state.value.filters, today))
 const selected = computed(() => applyFilters(entries.value, state.value.filters, range.value, currency.value))
 const summary = computed(() => summarize(selected.value, state.value.filters.direction))
-const months = computed(() => {
-  if (range.value) return periodsBetween(range.value).length
-  return new Set(selected.value.map((entry) => entry.period).filter(Boolean)).size || null
-})
-const comparisons = computed(() => comparePeriods(entries.value, state.value.filters, range.value, currency.value))
 
 /** The span the selection covers: the period, or the history it reaches. */
 const span = computed(() => {
@@ -105,20 +100,8 @@ function selectBucket(bucket: Bucket): void {
   }
 }
 
-const views: Array<{ label: string; apply: Partial<LedgerFilters>; by: typeof state.value.by }> = [
-  { label: "Où va l'argent", apply: { direction: 'out', types: ['EXPENSE'] }, by: 'group' },
-  { label: "D'où vient l'argent", apply: { direction: 'in', types: ['INCOME'] }, by: 'group' },
-  { label: 'Gros achats', apply: { direction: 'out', types: ['EXPENSE'], min: 200 }, by: 'group' },
-  { label: 'À confirmer', apply: { onlyOpen: true }, by: 'group' },
-]
-
-function applyView(view: (typeof views)[number]): void {
-  state.value = {
-    ...state.value,
-    by: view.by,
-    filters: { ...DEFAULT_FILTERS, preset: filters.value.preset, from: filters.value.from, to: filters.value.to, ...view.apply },
-  }
-}
+/** The split is a second reading: folded until asked for, the operations first. */
+const showBreakdown = ref(false)
 
 // ── Actions ─────────────────────────────────────────────────
 
@@ -210,42 +193,11 @@ async function copyLink(): Promise<void> {
     </BaseEmptyState>
 
     <div v-else-if="ledger.ledger" class="space-y-6">
-      <div class="-mx-1 px-1 flex items-center gap-2 overflow-x-auto pb-1">
-        <Compass class="w-4 h-4 shrink-0 text-text-muted dark:text-text-dark-muted" />
-        <button
-          v-for="view in views"
-          :key="view.label"
-          type="button"
-          class="shrink-0 px-3 py-1.5 rounded-full border border-surface-border dark:border-surface-dark-border text-xs sm:text-sm font-medium text-text-main dark:text-text-dark-main hover:border-primary/50 hover:text-primary whitespace-nowrap"
-          @click="applyView(view)"
-        >
-          {{ view.label }}
-        </button>
-        <button type="button" class="shrink-0 px-2 text-xs font-medium text-text-muted dark:text-text-dark-muted hover:underline" @click="reset">
-          Réinitialiser
-        </button>
-      </div>
-
       <BaseCard>
         <ExploreFilters v-model="filters" :accounts="ledger.ledger.accounts" :range="range" :group-names="groupNames" />
       </BaseCard>
 
-      <ExploreSummary
-        :summary="summary"
-        :months="months"
-        :comparisons="comparisons"
-        :direction="state.filters.direction"
-        :currency="currency"
-      />
-
-      <ExploreBreakdown
-        :buckets="buckets"
-        :previous="previousTotals"
-        :by="state.by"
-        :currency="currency"
-        @update:by="(value) => patchState({ by: value })"
-        @select="selectBucket"
-      />
+      <ExploreSummary :summary="summary" :direction="state.filters.direction" :currency="currency" />
 
       <ExploreOperations
         :entries="selected"
@@ -253,6 +205,28 @@ async function copyLink(): Promise<void> {
         @export="exportCsv"
         @copy-link="copyLink"
       />
+
+      <div>
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 text-sm font-medium text-text-muted dark:text-text-dark-muted hover:text-text-main dark:hover:text-text-dark-main"
+          :aria-expanded="showBreakdown"
+          @click="showBreakdown = !showBreakdown"
+        >
+          <ChevronDown :class="['w-4 h-4 transition-transform', showBreakdown ? 'rotate-180' : '']" />
+          Répartition de la sélection
+        </button>
+        <ExploreBreakdown
+          v-if="showBreakdown"
+          class="mt-3"
+          :buckets="buckets"
+          :previous="previousTotals"
+          :by="state.by"
+          :currency="currency"
+          @update:by="(value) => patchState({ by: value })"
+          @select="selectBucket"
+        />
+      </div>
 
       <p class="text-xs text-text-muted dark:text-text-dark-muted">
         Montants en {{ currency }}. Hors virements entre vos comptes, annulations et opérations en attente,

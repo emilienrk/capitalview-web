@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  DEFAULT_FILTERS, DEFAULT_STATE, amountBandFilter, applyFilters, bucketOf, comparePeriods, flowValue, groupBy, hydrate,
+  DEFAULT_FILTERS, DEFAULT_STATE, amountBandFilter, applyFilters, bucketOf, flowValue, groupBy, hydrate,
   matchesQuery, operationsSearch, parseState, periodRange, serializeState, shiftRange, summarize, toCsv, typedValue,
   weekStart, type LedgerFilters,
 } from '@/utils/ledger'
@@ -157,34 +157,6 @@ describe('adding up', () => {
     expect(summary.byType).toMatchObject({ EXPENSE: 80, INCOME: 2000, SAVING: 0 })
     expect(summarize(entries, 'all').openAmount).toBe(5)
     expect(summarize(entries.slice(0, 2), 'all').medianTicket).toBe(80)
-  })
-})
-
-describe('comparePeriods', () => {
-  const entries = hydrate(ledger([
-    row({ day: '2026-08-05', amount: 110 }),
-    row({ day: '2026-07-05', amount: 100 }),
-    row({ day: '2025-08-05', amount: 55 }),
-    row({ day: '2025-08-06', amount: 1, currency: 'CHF' }),
-  ]))
-
-  it('reads the same filters over the period before and a year before', () => {
-    const selection = filters({ preset: 'last-month', direction: 'out' })
-    const result = comparePeriods(entries, selection, periodRange(selection, TODAY), 'EUR')
-    expect(result?.previous).toMatchObject({ range: { from: '2026-07', to: '2026-07' }, total: 100 })
-    expect(result?.previous.change).toBeCloseTo(10)
-    expect(result?.lastYear).toMatchObject({ range: { from: '2025-08', to: '2025-08' }, total: 55, change: 100 })
-  })
-
-  it('reads a year before over the same months, however long the period', () => {
-    const selection = filters({ preset: 'custom', from: '2026-07', to: '2026-08', direction: 'out' })
-    expect(comparePeriods(entries, selection, periodRange(selection, TODAY), 'EUR')?.lastYear.range).toEqual({ from: '2025-07', to: '2025-08' })
-  })
-
-  it('has nothing to compare over the whole history or against nothing', () => {
-    expect(comparePeriods(entries, filters({ preset: 'all' }), null, 'EUR')).toBeNull()
-    const selection = filters({ preset: 'custom', from: '2024-01', to: '2024-01' })
-    expect(comparePeriods(entries, selection, periodRange(selection, TODAY), 'EUR')?.previous.change).toBeNull()
   })
 })
 

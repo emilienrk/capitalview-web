@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The operations of the selection, newest or largest first, fifty at a time. */
 import { computed, ref, watch } from 'vue'
-import { ArrowLeftRight, Download, HelpCircle, Link2 } from 'lucide-vue-next'
+import { ArrowLeftRight, Download, HelpCircle, Link2, Percent } from 'lucide-vue-next'
 
 import { BaseBadge, BaseButton, BaseCard, BaseSegmentedControl } from '@/components'
 import { useFormatters } from '@/composables/useFormatters'
@@ -47,6 +47,7 @@ function typable(entry: LedgerEntry): boolean {
 }
 
 function amountClass(entry: LedgerEntry): string {
+  if (entry.isInterest) return 'text-primary font-bold'
   if (!entry.counted || entry.cashflowType === 'NEUTRAL') return 'text-text-muted dark:text-text-dark-muted'
   return entry.isCredit ? 'text-success' : 'text-text-main dark:text-text-dark-main'
 }
@@ -93,6 +94,9 @@ function amountClass(entry: LedgerEntry): string {
             <BaseBadge v-else variant="info">
               <ArrowLeftRight class="inline w-3 h-3 mr-1 -mt-px" />{{ CASHFLOW_TYPE_LABELS[entry.cashflowType] }}
             </BaseBadge>
+            <span v-if="entry.isInterest" class="inline-flex items-center px-2 py-0.5 rounded-full font-semibold bg-primary text-primary-content">
+              <Percent class="inline w-3 h-3 mr-1 -mt-px" />Intérêts
+            </span>
             <BaseBadge v-if="entry.isPending" variant="warning">En attente</BaseBadge>
             <router-link v-if="entry.open" :to="{ name: 'bank-review' }" class="inline-flex items-center gap-1 font-medium text-warning hover:underline">
               <HelpCircle class="w-3 h-3" /> à confirmer

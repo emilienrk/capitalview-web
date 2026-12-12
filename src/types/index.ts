@@ -494,6 +494,8 @@ export interface BankTransactionItem {
   deletable?: boolean
   /** Its label is separated: answered for this operation alone, never for the label. */
   label_separated?: boolean
+  /** The bank's interest on a regulated savings account (R46, read by the API). */
+  is_interest?: boolean
 }
 
 /** Where an operation comes from, beyond the bank or a statement. Adjustments
@@ -1083,6 +1085,8 @@ export interface BankLedgerRow {
   open: boolean
   /** Index into the ledger's `recurring`: a counted row of a counted recurring payment or income. */
   recurring: number | null
+  /** The bank's interest on a regulated savings account (R46). */
+  is_interest?: boolean
 }
 
 export interface BankLedgerRecurring {
