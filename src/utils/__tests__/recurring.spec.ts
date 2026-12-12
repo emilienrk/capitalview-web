@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
-  NATURES, NATURE_LABELS, isCounted, isCurrent, isInTotal, questionText, roleNote,
+  NATURES, NATURE_LABELS, isCounted, isCurrent, isInTotal, periodText, questionText, roleNote,
 } from '@/utils/recurring'
 import type { BankRecurringItem, BankRecurringQuestion, RecurringNature } from '@/types'
 
@@ -23,6 +23,20 @@ describe('questionText', () => {
   it('asks about an income as an income', () => {
     expect(questionText({ ...question, direction: 'income', amount: 2150 }, '2 150,00 €'))
       .toBe('Revenu mensuel · 2 150,00 € depuis juillet 2025 ?')
+  })
+})
+
+describe('periodText', () => {
+  it('says since when a running one runs', () => {
+    expect(periodText('2026-05-05', '2026-11-05', true)).toBe('depuis mai 2026')
+  })
+
+  it('bounds an ended one by its first and last months', () => {
+    expect(periodText('2022-11-04', '2023-03-06', false)).toBe('nov. 2022 – mars 2023')
+  })
+
+  it('names a single month once', () => {
+    expect(periodText('2025-10-06', '2025-10-30', false)).toBe('oct. 2025')
   })
 })
 

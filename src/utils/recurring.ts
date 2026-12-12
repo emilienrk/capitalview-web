@@ -78,6 +78,17 @@ export function questionText(question: BankRecurringQuestion, amount: string): s
   return `${kind} ${CADENCE_LABELS[question.cadence]} · ${approx}${amount} depuis ${since} ?`
 }
 
+const MONTH_YEAR = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric' })
+
+/** « depuis mai 2026 » while it runs, else « nov. 2022 – mars 2023 », or one month alone. */
+export function periodText(firstDate: string, lastDate: string, running: boolean): string {
+  const month = (day: string) => MONTH_YEAR.format(new Date(`${day.slice(0, 7)}-01T00:00:00`))
+  if (running) return `depuis ${month(firstDate)}`
+  const first = month(firstDate)
+  const last = month(lastDate)
+  return first === last ? first : `${first} – ${last}`
+}
+
 /** Counted in the expenses, or the income: once the user said yes to it. */
 export function isCounted(item: BankRecurringItem): boolean {
   return item.state === 'confirmed'

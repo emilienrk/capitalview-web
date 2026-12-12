@@ -10,14 +10,17 @@ import { ChevronDown, TrendingDown, TrendingUp, X } from 'lucide-vue-next'
 import { BaseBadge, BaseButton, BaseInput, BaseSelect, BaseSkeleton } from '@/components'
 import BankAnswerButton from '@/components/bank/BankAnswerButton.vue'
 import RecurringMonthsChart from '@/components/charts/RecurringMonthsChart.vue'
+import { useChartTheme } from '@/composables/useChartTheme'
 import { useFormatters } from '@/composables/useFormatters'
 import { usePrivacyMode } from '@/composables/usePrivacyMode'
 import { useBankStore } from '@/stores/bank'
 import { useCashflowTypesStore } from '@/stores/cashflowTypes'
 import { useRecurringStore } from '@/stores/recurring'
 import { RULES_PAGE, answerLabel, ruleTitle } from '@/utils/cashflowTypes'
-import { CADENCE_LABELS, CADENCE_PER, NATURES, NATURE_LABELS, isCounted, roleNote } from '@/utils/recurring'
-import type { BankRecurringItem, BankTransactionItem, RecurringDecisionKind, RecurringNature } from '@/types'
+import { CADENCE_LABELS, CADENCE_PER, NATURES, NATURE_LABELS, isCounted, periodText, roleNote } from '@/utils/recurring'
+import type {
+  BankRecurringItem, BankRecurringPart, BankTransactionItem, RecurringDecisionKind, RecurringNature,
+} from '@/types'
 
 const props = defineProps<{
   item: BankRecurringItem
@@ -144,6 +147,48 @@ const facts = computed(() => {
   return facts
 })
 
+// ── Parts of a merge ────────────────────────────────────────
+
+const chartTheme = useChartTheme()
+const parts = computed(() => props.item.parts ?? [])
+
+/** The part holding its latest operation runs on with it. */
+function partPeriod(part: BankRecurringPart): string {
+  return periodText(part.first_date, part.last_date, !ended.value && part.last_date === props.item.last_date)
+}
+
+/** The chart's colour for it, so its bars, its line and its operations match. */
+function partColor(index: number): string {
+  const palette = chartTheme.value.categorical
+  return palette[index % palette.length]!
+}
+
+const chartSeries = computed(() => {
+  if (!parts.value.length) return [{ name: props.item.name, months: props.item.paid_by_month }]
+  return parts.value.map((part) => ({
+    name: `${part.name} · ${partPeriod(part)}`,
+    months: props.item.paid_by_month
+      .filter((month) => month.by_part?.[part.id])
+      .map((month) => ({ month: month.month, amount: month.by_part![part.id]! })),
+  }))
+})
+
+/** A part's name is already in the list of parts: only the other renames are told. */
+const renamed = computed(() => {
+  const named = new Set(parts.value.map((part) => part.name))
+  return props.item.renamed.filter((rename) => !named.has(rename.before))
+})
+
+const partOf = computed(() => {
+  const found = new Map<string, number>()
+  parts.value.forEach((part, index) => part.transaction_ids.forEach((id) => found.set(id, index)))
+  return found
+})
+
+async function unmerge(part: BankRecurringPart): Promise<void> {
+  await act(() => store.unmerge(part.id))
+}
+
 function signed(tx: BankTransactionItem): string {
   return money(tx.is_credit ? Number(tx.amount) : -Number(tx.amount), tx.currency)
 }
@@ -231,7 +276,10 @@ async function detach(operation: BankTransactionItem): Promise<void> {
 const mergeOptions = computed(() =>
   (props.others ?? [])
     .filter((other) => other.key !== props.item.key && other.state !== 'refused')
-    .map((other) => ({ label: other.name, value: other.key })),
+    .map((other) => ({
+      label: `${other.name} · ${periodText(other.first_date, other.last_date, other.status !== 'ended')}`,
+      value: other.key,
+    })),
 )
 
 /** The other one's operations join this one, which keeps its name, or takes the other's when it has none. */
@@ -322,18 +370,52 @@ function today(): string {
             <RecurringMonthsChart
               v-if="item.paid_by_month.length > 1"
               compact
-              :series="[{ name: item.name, months: item.paid_by_month }]"
+              :series="chartSeries"
+              :hide-legend="parts.length > 0"
               :format="(value) => money(value)"
             />
 
-            <p v-if="item.renamed.length" class="flex flex-wrap items-center gap-1.5">
+            <!-- A merge, part by part: each keeps its colour in the chart and the operations. -->
+            <div v-if="parts.length">
+              <p class="mb-1">Fusion de {{ parts.length }} {{ income ? 'revenus' : 'paiements' }}</p>
+              <ul class="space-y-0.5">
+                <li v-for="(part, index) in parts" :key="part.id" class="flex items-center gap-2 min-h-8">
+                  <span class="h-2 w-2 shrink-0 rounded-sm" :style="{ background: partColor(index) }" aria-hidden="true" />
+                  <!-- Stacked on a phone: the period tells two parts of one name apart, it never gets cut. -->
+                  <span class="min-w-0 flex flex-col sm:flex-row sm:items-baseline sm:gap-2">
+                    <span class="truncate text-text-main dark:text-text-dark-main" :title="part.name">{{ part.name }}</span>
+                    <span class="shrink-0">{{ partPeriod(part) }}</span>
+                  </span>
+                  <span class="ml-auto shrink-0 tabular-nums">{{ money(part.paid_total) }}</span>
+                  <span class="w-16 shrink-0 text-right">
+                    <BaseButton
+                      v-if="!part.is_root"
+                      size="sm" variant="ghost" :disabled="busy"
+                      :aria-label="`Défaire la fusion avec ${part.name}, ${partPeriod(part)}`"
+                      :title="`${part.name} redevient un ${income ? 'revenu' : 'paiement'} à part.`"
+                      @click="unmerge(part)"
+                    >
+                      Défaire
+                    </BaseButton>
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <p v-if="renamed.length" class="flex flex-wrap items-center gap-1.5">
               Anciens noms
-              <BaseBadge v-for="rename in item.renamed" :key="rename.date" variant="secondary">{{ rename.before }}</BaseBadge>
+              <BaseBadge v-for="rename in renamed" :key="rename.date" variant="secondary">{{ rename.before }}</BaseBadge>
             </p>
 
             <ul class="rounded-button bg-background-subtle dark:bg-background-dark-subtle divide-y divide-surface-border dark:divide-surface-dark-border">
               <template v-if="operations">
                 <li v-for="operation in shownOperations" :key="operation.id" class="group flex items-baseline gap-2 px-2.5 py-1.5">
+                  <span
+                    v-if="parts.length"
+                    class="h-2 w-2 shrink-0 self-center rounded-sm"
+                    :style="{ background: partOf.has(operation.id) ? partColor(partOf.get(operation.id)!) : 'transparent' }"
+                    aria-hidden="true"
+                  />
                   <span class="shrink-0 tabular-nums">{{ formatDate(operation.operation_date) }}</span>
                   <span class="truncate" :title="operation.label ?? undefined">{{ operation.label }}</span>
                   <span

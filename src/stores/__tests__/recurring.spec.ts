@@ -111,6 +111,13 @@ describe('useRecurringStore', () => {
     expect(apiClient.post).toHaveBeenCalledWith('/banking/recurring/d1/merge', { other_transaction_id: 'tx-3' })
   })
 
+  it('undoes a merge part by part, and reloads what it moved', async () => {
+    await useRecurringStore().unmerge('d2')
+
+    expect(apiClient.delete).toHaveBeenCalledWith('/banking/recurring/d2/merge')
+    expect(useBankStore().dataRevision).toBe(1)
+  })
+
   it('lets the refusal of a payment merged with an income through, figures untouched', async () => {
     vi.mocked(apiClient.post).mockRejectedValue(new Error('Un paiement et un revenu ne se fusionnent pas.'))
 

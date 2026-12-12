@@ -649,7 +649,8 @@ export interface BankRecurringItem {
   paid_last_12_months: number
   /** The same over its whole history, then month by month: months without any operation left out. */
   paid_total: number
-  paid_by_month: Array<{ month: string; amount: number }>
+  /** `by_part`: a merge's share of each month, by part id; empty otherwise. */
+  paid_by_month: Array<{ month: string; amount: number; by_part?: Record<string, number> }>
   first_date: string
   /** The first operation is near the start of the account's history: it may be older. */
   since_at_least: boolean
@@ -665,6 +666,21 @@ export interface BankRecurringItem {
   ended_on: string | null
   /** A rule types its latest payment otherwise: listed, never added up. */
   retyped: { type: CashflowType; rule_id: string } | null
+  /** Merged from several, the earliest first; empty otherwise. */
+  parts: BankRecurringPart[]
+}
+
+/** One of the recurrings a merge made one of: undone, it is listed on its own again. */
+export interface BankRecurringPart {
+  /** Its decision's id. */
+  id: string
+  name: string
+  /** The merged decision's own part: never undone itself. */
+  is_root: boolean
+  first_date: string
+  last_date: string
+  paid_total: number
+  transaction_ids: string[]
 }
 
 export type RecurringOperationAction = 'include' | 'exclude'

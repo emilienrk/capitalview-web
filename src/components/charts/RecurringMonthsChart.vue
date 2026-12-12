@@ -25,6 +25,8 @@ const props = defineProps<{
   axisFormat?: (value: number) => string
   /** No axis figures at all: the tooltip says each month. */
   compact?: boolean
+  /** Left out when the page lists the series itself, in the same colours. */
+  hideLegend?: boolean
 }>()
 
 const { chartRef, containerRef, canRenderChart, containerWidth } = useChartResize()
@@ -67,7 +69,7 @@ const option = computed(() => {
     backgroundColor: 'transparent',
     textStyle: { fontFamily: theme.fontFamily },
     legend: {
-      show: props.series.length > 1,
+      show: props.series.length > 1 && !props.hideLegend,
       top: 0,
       type: 'scroll',
       textStyle: { color: theme.text, fontSize: 11 },
@@ -77,7 +79,7 @@ const option = computed(() => {
     },
     // Room on the right for the last month's label, centred under its bar.
     grid: {
-      top: props.series.length > 1 ? 36 : 12, left: props.compact ? 4 : isSmall ? 44 : 64, right: 20, bottom: 8,
+      top: props.series.length > 1 && !props.hideLegend ? 36 : 12, left: props.compact ? 4 : isSmall ? 44 : 64, right: 20, bottom: 8,
       containLabel: false,
     },
     xAxis: {

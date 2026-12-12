@@ -90,7 +90,7 @@ export const useRecurringStore = defineStore('recurring', () => {
     changed()
   }
 
-  /** One of two: the other one, decided or reached through its last operation, goes. */
+  /** One of two: the other one, decided or reached through its last operation, joins it as a part. */
   async function merge(id: string, other: Pick<BankRecurringItem, 'id' | 'transaction_id'>): Promise<void> {
     await apiClient.post(
       `/banking/recurring/${encodeURIComponent(id)}/merge`,
@@ -99,7 +99,13 @@ export const useRecurringStore = defineStore('recurring', () => {
     changed()
   }
 
-  /** Forgets the decision: the series is found again, asked about again if unsure. */
+  /** Undoes a merge: the part is listed on its own again, as it was. */
+  async function unmerge(partId: string): Promise<void> {
+    await apiClient.delete(`/banking/recurring/${encodeURIComponent(partId)}/merge`)
+    changed()
+  }
+
+  /** Forgets the decision, and those merged into it: the series are found again, asked about again if unsure. */
   async function remove(id: string): Promise<void> {
     await apiClient.delete(`/banking/recurring/${encodeURIComponent(id)}`)
     changed()
@@ -124,5 +130,5 @@ export const useRecurringStore = defineStore('recurring', () => {
     listsRead.value = { expense: null, income: null }
   }
 
-  return { lists, fetchList, decide, answer, rename, decisionId, mark, update, correct, merge, remove, fetchOperations, reset }
+  return { lists, fetchList, decide, answer, rename, decisionId, mark, update, correct, merge, unmerge, remove, fetchOperations, reset }
 })
