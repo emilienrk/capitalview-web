@@ -265,7 +265,7 @@ function amount(value: number): string {
         </button>
       </p>
     </div>
-    <BankHistoryModal :open="showHistory" @close="showHistory = false" />
+    <BankHistoryModal :open="showHistory" tab="recurring" @close="showHistory = false" />
     <BankRecurringCategoryModal
       :open="category !== null"
       :title="category ? NATURE_LABELS[category] : ''"

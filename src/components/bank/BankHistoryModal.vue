@@ -6,16 +6,19 @@
  * (docs/bank-sorting.md). Rules speak for the operations to come: they have
  * their own page, the Banque section's Règles tab.
  */
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 
-import { BaseAlert, BaseButton, BaseEmptyState, BaseModal, BaseSkeleton } from '@/components'
+import { BaseAlert, BaseButton, BaseEmptyState, BaseModal, BaseSegmentedControl, BaseSkeleton } from '@/components'
 import { useFormatters } from '@/composables/useFormatters'
 import { usePrivacyMode } from '@/composables/usePrivacyMode'
 import { useCashflowTypesStore } from '@/stores/cashflowTypes'
 import type { BankHistoryItem, BankHistoryOperation } from '@/types'
 import { historyTitle } from '@/utils/bankHistory'
 
-const props = defineProps<{ open: boolean }>()
+type Tab = 'operations' | 'recurring'
+
+// The page it opens from tells which answers the user came for.
+const props = withDefaults(defineProps<{ open: boolean; tab?: Tab }>(), { tab: 'operations' })
 const emit = defineEmits<{ close: [] }>()
 
 const types = useCashflowTypesStore()
@@ -26,6 +29,15 @@ const items = ref<BankHistoryItem[] | null>(null)
 const failed = ref(false)
 const undoing = ref<string | null>(null)
 const error = ref<string | null>(null)
+const tab = ref<Tab>(props.tab)
+
+const recurring = computed(() => items.value?.filter((item) => item.kind === 'recurring') ?? [])
+const operations = computed(() => items.value?.filter((item) => item.kind !== 'recurring') ?? [])
+const shown = computed(() => (tab.value === 'recurring' ? recurring.value : operations.value))
+const tabs = computed(() => [
+  { value: 'operations', label: items.value ? `Opérations (${operations.value.length})` : 'Opérations' },
+  { value: 'recurring', label: items.value ? `Récurrents (${recurring.value.length})` : 'Récurrents' },
+])
 
 async function load(): Promise<void> {
   failed.value = false
@@ -39,7 +51,10 @@ async function load(): Promise<void> {
 watch(() => props.open, (open) => {
   items.value = null
   error.value = null
-  if (open) void load()
+  if (open) {
+    tab.value = props.tab
+    void load()
+  }
 }, { immediate: true })
 
 async function undo(item: BankHistoryItem): Promise<void> {
@@ -84,6 +99,8 @@ function signed(op: BankHistoryOperation): string {
         Chaque réponse encore en vigueur, la plus récente d'abord. L'annuler remet les opérations comme avant elle.
       </p>
 
+      <BaseSegmentedControl v-model="tab" :options="tabs" size="sm" full-width />
+
       <BaseAlert v-if="error" variant="danger">{{ error }}</BaseAlert>
 
       <div v-if="failed" class="flex items-center justify-between gap-3">
@@ -94,12 +111,14 @@ function signed(op: BankHistoryOperation): string {
         <BaseSkeleton v-for="i in 4" :key="i" variant="rect" width="100%" height="3.25rem" />
       </div>
       <BaseEmptyState
-        v-else-if="!items.length"
+        v-else-if="!shown.length"
         title="Aucune réponse"
-        description="Les paires liées ou refusées, les types choisis et les récurrents décidés apparaîtront ici."
+        :description="tab === 'recurring'
+          ? 'Les récurrents confirmés ou écartés apparaîtront ici.'
+          : 'Les paires liées ou refusées et les types choisis apparaîtront ici.'"
       />
       <ul v-else class="divide-y divide-surface-border dark:divide-surface-dark-border -mx-2">
-        <li v-for="item in items" :key="`${item.kind}-${item.id}`" class="flex items-start gap-3 px-2 py-2.5">
+        <li v-for="item in shown" :key="`${item.kind}-${item.id}`" class="flex items-start gap-3 px-2 py-2.5">
           <div class="min-w-0 flex-1">
             <p class="text-sm font-medium text-text-main dark:text-text-dark-main">{{ historyTitle(item) }}</p>
             <p
