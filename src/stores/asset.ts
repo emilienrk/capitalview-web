@@ -17,6 +17,8 @@ export const useAssetStore = defineStore('asset', () => {
   const summary = ref<AssetSummaryResponse | null>(null)
   const currentAsset = ref<AssetResponse | null>(null)
   const valuations = ref<AssetValuationResponse[]>([])
+  /** Every asset ever owned, sold ones included: what the journal is made of. */
+  const journal = ref<AssetResponse[] | null>(null)
   const isLoading = ref(false)
   const error = ref<string | null>(null)
   /** Bumped by every write the API answers with a rebuilt history; the pages drawing it reload. */
@@ -115,6 +117,27 @@ export const useAssetStore = defineStore('asset', () => {
     }
   }
 
+  async function fetchJournal(): Promise<void> {
+    error.value = null
+    try {
+      journal.value = await apiClient.get<AssetResponse[]>('/assets/journal')
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : 'Erreur lors du chargement du journal'
+    }
+  }
+
+  async function cancelSale(id: string): Promise<AssetResponse | null> {
+    error.value = null
+    try {
+      const asset = await apiClient.post<AssetResponse>(`/assets/${id}/cancel-sale`)
+      markHistoryChanged()
+      await Promise.all([fetchAssets(), fetchJournal()])
+      return asset
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : 'Erreur lors de l\'annulation de la vente'
+      return null
+    }
+  }
 
   async function fetchValuations(assetId: string): Promise<void> {
     try {
@@ -168,6 +191,7 @@ export const useAssetStore = defineStore('asset', () => {
     summary.value = null
     currentAsset.value = null
     valuations.value = []
+    journal.value = null
     error.value = null
   }
 
@@ -175,6 +199,7 @@ export const useAssetStore = defineStore('asset', () => {
     summary,
     currentAsset,
     valuations,
+    journal,
     isLoading,
     error,
     dataRevision,
@@ -184,6 +209,8 @@ export const useAssetStore = defineStore('asset', () => {
     updateAsset,
     deleteAsset,
     sellAsset,
+    fetchJournal,
+    cancelSale,
     fetchValuations,
     addValuation,
     updateValuation,

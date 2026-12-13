@@ -16,7 +16,9 @@ const BankTransactions = () => import('@/pages/BankTransactions.vue')
 const BankReview = () => import('@/pages/BankReview.vue')
 const BankRecurring = () => import('@/pages/BankRecurring.vue')
 const BankRules = () => import('@/pages/BankRules.vue')
+const AssetSection = () => import('@/pages/AssetSection.vue')
 const Wealth = () => import('@/pages/Asset.vue')
+const AssetLedger = () => import('@/pages/AssetLedger.vue')
 const Crypto = () => import('@/pages/Crypto.vue')
 const Settings = () => import('@/pages/Settings.vue')
 const Register = () => import('@/pages/Register.vue')
@@ -109,9 +111,12 @@ const routes = [
 
   {
     path: '/wealth',
-    name: 'wealth',
-    component: Wealth,
+    component: AssetSection,
     meta: { requiresAuth: true },
+    children: [
+      { path: '', name: 'wealth', component: Wealth },
+      { path: 'history', name: 'wealth-history', component: AssetLedger },
+    ],
   },
   {
     path: '/crypto',

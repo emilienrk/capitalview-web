@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Clock3, Eye, EyeOff, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-vue-next'
+import { Check, Clock3, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-vue-next'
 
 import { onMounted, ref, computed, watch } from 'vue'
 import { apiClient } from '@/api/client'
@@ -10,7 +10,6 @@ import { useAssetStore } from '@/stores/asset'
 import { useSettingsStore } from '@/stores/settings'
 import { useFormatters } from '@/composables/useFormatters'
 import { usePrivacyMode } from '@/composables/usePrivacyMode'
-import PageHeader from '@/components/PageHeader.vue'
 import AssetFormModal from '@/components/modals/AssetFormModal.vue'
 import AssetHistoryModal from '@/components/modals/AssetHistoryModal.vue'
 import AssetValueHistoryChart from '@/components/charts/AssetValueHistoryChart.vue'
@@ -24,7 +23,7 @@ const bank = useBankStore()
 const asset = useAssetStore()
 const settingsStore = useSettingsStore()
 const { formatCurrency, formatDate, formatDateShort } = useFormatters()
-const { privacyMode, togglePrivacyMode, maskValue } = usePrivacyMode()
+const { maskValue } = usePrivacyMode()
 
 const bankEnabled = computed(() => settingsStore.settings?.bank_module_enabled ?? true)
 
@@ -167,19 +166,6 @@ const groupedAssets = computed(() => {
 
 <template>
   <div>
-    <PageHeader title="Patrimoine" description="Vue d'ensemble de votre patrimoine total">
-      <template #actions>
-        <button
-          @click="togglePrivacyMode"
-          :title="privacyMode ? 'Afficher les valeurs' : 'Masquer les valeurs'"
-          class="w-9 h-9 flex items-center justify-center rounded-button border border-surface-border dark:border-surface-dark-border bg-surface dark:bg-surface-dark text-text-muted dark:text-text-dark-muted hover:text-primary dark:hover:text-primary transition-colors"
-        >
-          <Eye v-if="!privacyMode" class="w-5 h-5" />
-          <EyeOff v-else class="w-5 h-5" />
-        </button>
-      </template>
-    </PageHeader>
-
     <BaseAlert v-if="dashboard.error" variant="danger" class="mb-6">{{ dashboard.error }}</BaseAlert>
 
     <div class="space-y-8">

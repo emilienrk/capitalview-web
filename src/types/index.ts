@@ -2087,6 +2087,8 @@ export interface AssetValuationResponse {
   estimated_value: number
   note: string | null
   valued_at: string
+  /** What wrote it: "sell" for the valuation a sale records. */
+  source: string | null
   created_at: string
 }
 

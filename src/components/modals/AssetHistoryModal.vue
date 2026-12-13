@@ -22,6 +22,13 @@ interface Props {
 
 const props = defineProps<Props>()
 
+// A sold asset is estimated only over the time it was owned.
+const soldAt = computed(() => props.asset?.sold_at?.slice(0, 10) ?? null)
+const defaultDate = (): string => {
+  const today = new Date().toISOString().slice(0, 10)
+  return soldAt.value && soldAt.value < today ? soldAt.value : today
+}
+
 const emit = defineEmits<{
   close: []
 }>()
@@ -45,7 +52,7 @@ const acquisitionDate = computed<Date | null>(() => {
   return parseDateOnly(props.asset.acquisition_date)
 })
 
-const addDateError = computed<string | null>(() => getDateBeforeAcquisitionMessage(newDate.value))
+const addDateError = computed<string | null>(() => getDateOutsideOwnershipMessage(newDate.value))
 
 const chartPoints = computed<Array<{ date: string; value: number; source: 'purchase' | 'valuation' }>>(() => {
   if (!props.asset) return []
@@ -96,7 +103,7 @@ watch(() => props.open, async (isOpen) => {
     isLoadingHistory.value = false
     formError.value = null
     editingValuationId.value = null
-    newDate.value = new Date().toISOString().slice(0, 10)
+    newDate.value = defaultDate()
   } else if (!isOpen) {
     formError.value = null
     editingValuationId.value = null
@@ -110,12 +117,15 @@ function parseDateOnly(value: string | null | undefined): Date | null {
   return parsed
 }
 
-function getDateBeforeAcquisitionMessage(dateValue: string): string | null {
+function getDateOutsideOwnershipMessage(dateValue: string): string | null {
   const selected = parseDateOnly(dateValue)
   const acquired = acquisitionDate.value
-  if (!selected || !acquired) return null
-  if (selected < acquired) {
+  if (!selected) return null
+  if (acquired && selected < acquired) {
     return `La date de valorisation ne peut pas etre avant la date d'acquisition (${formatDate(props.asset?.acquisition_date)}).`
+  }
+  if (soldAt.value && dateValue > soldAt.value) {
+    return `La date de valorisation ne peut pas être après la vente (${formatDate(soldAt.value)}).`
   }
   return null
 }
@@ -143,7 +153,7 @@ async function addEntry(): Promise<void> {
 
   newValue.value = ''
   newNote.value = ''
-  newDate.value = new Date().toISOString().slice(0, 10)
+  newDate.value = defaultDate()
 }
 
 function startEdit(v: AssetValuationResponse): void {
@@ -165,7 +175,7 @@ async function saveEdit(v: AssetValuationResponse): Promise<void> {
   if (!props.asset || !editingValuationId.value || !editValue.value) return
   formError.value = null
 
-  const editDateError = getDateBeforeAcquisitionMessage(editDate.value)
+  const editDateError = getDateOutsideOwnershipMessage(editDate.value)
   if (editDateError) {
     formError.value = editDateError
     return
@@ -264,7 +274,7 @@ async function removeEntry(v: AssetValuationResponse): Promise<void> {
               v-model="editDate"
               label="Date"
               type="date"
-              :error="getDateBeforeAcquisitionMessage(editDate) ?? undefined"
+              :error="getDateOutsideOwnershipMessage(editDate) ?? undefined"
               required
             />
             <BaseInput
@@ -295,7 +305,8 @@ async function removeEntry(v: AssetValuationResponse): Promise<void> {
               <span v-if="v.note"> — {{ v.note }}</span>
             </p>
           </div>
-          <div class="flex items-center gap-1">
+          <!-- The sale's own valuation goes with the sale: "Annuler la vente" removes it. -->
+          <div v-if="v.source !== 'sell'" class="flex items-center gap-1">
             <button
               @click="startEdit(v)"
               class="p-1.5 rounded-secondary text-text-muted dark:text-text-dark-muted hover:text-primary hover:bg-primary/10 transition-colors"
