@@ -7,7 +7,7 @@
 import { ArrowDown, ArrowUp, RotateCcw, Search } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 
-import { BaseAlert, BaseCard, BaseEmptyState, BaseSegmentedControl } from '@/components'
+import { BaseCard, BaseEmptyState, BaseSegmentedControl } from '@/components'
 import AssetHistoryModal from '@/components/modals/AssetHistoryModal.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { useFormatters } from '@/composables/useFormatters'
@@ -78,8 +78,6 @@ async function cancelSale(row: AssetLedgerRow): Promise<void> {
 
 <template>
   <div>
-    <BaseAlert v-if="asset.error" variant="danger" class="mb-6">{{ asset.error }}</BaseAlert>
-
     <BaseCard>
       <div class="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
         <label class="relative flex-1">

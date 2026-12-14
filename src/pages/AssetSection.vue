@@ -1,17 +1,21 @@
 <script setup lang="ts">
 /** The Patrimoine section's shell: one header and the tabs, the tab content under them. */
 import { Eye, EyeOff } from 'lucide-vue-next'
+import { toRef } from 'vue'
 
 import PageHeader from '@/components/PageHeader.vue'
 import AssetTabs from '@/components/asset/AssetTabs.vue'
 import { usePrivacyMode } from '@/composables/usePrivacyMode'
+import { toastWhileSet } from '@/composables/useToast'
+import { useAssetStore } from '@/stores/asset'
 
 const { privacyMode, togglePrivacyMode } = usePrivacyMode()
+toastWhileSet(toRef(useAssetStore(), 'error'))
 </script>
 
 <template>
   <div>
-    <PageHeader title="Patrimoine" description="Vue d'ensemble de votre patrimoine total" inline-actions>
+    <PageHeader title="Patrimoine" description="Vos objets, ce qu'ils valent et ce qu'ils sont devenus" inline-actions>
       <template #actions>
         <button
           @click="togglePrivacyMode"

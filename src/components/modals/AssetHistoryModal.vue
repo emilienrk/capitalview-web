@@ -122,7 +122,7 @@ function getDateOutsideOwnershipMessage(dateValue: string): string | null {
   const acquired = acquisitionDate.value
   if (!selected) return null
   if (acquired && selected < acquired) {
-    return `La date de valorisation ne peut pas etre avant la date d'acquisition (${formatDate(props.asset?.acquisition_date)}).`
+    return `La date de valorisation ne peut pas être avant la date d'acquisition (${formatDate(props.asset?.acquisition_date)}).`
   }
   if (soldAt.value && dateValue > soldAt.value) {
     return `La date de valorisation ne peut pas être après la vente (${formatDate(soldAt.value)}).`
@@ -213,7 +213,7 @@ async function removeEntry(v: AssetValuationResponse): Promise<void> {
       v-if="chartPoints.length > 1"
       class="mb-6 p-3 rounded-card bg-surface dark:bg-surface-dark border border-surface-border dark:border-surface-dark-border"
     >
-      <p class="text-sm font-medium text-text-main dark:text-text-dark-main mb-2">Evolution depuis l'achat</p>
+      <p class="text-sm font-medium text-text-main dark:text-text-dark-main mb-2">Évolution depuis l'achat</p>
       <AssetValuationTimelineChart :points="chartPoints" :height="228" :show-point-date-labels="true" />
     </div>
 
