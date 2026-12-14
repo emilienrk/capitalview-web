@@ -22,6 +22,7 @@ export { default as BaseToasts } from './base/BaseToasts.vue'
 export { default as BaseToggle } from './base/BaseToggle.vue'
 
 export { default as AssetPriceHistoryChart } from './charts/AssetPriceHistoryChart.vue'
+export { default as AssetValueHistoryChart } from './charts/AssetValueHistoryChart.vue'
 export { default as ChartPerformanceBadge } from './charts/ChartPerformanceBadge.vue'
 export { default as NetWorthHistoryChart } from './charts/NetWorthHistoryChart.vue'
 

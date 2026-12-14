@@ -1,21 +1,19 @@
 <script setup lang="ts">
-import { History, Pencil, RefreshCw, Tag, Trash2 } from 'lucide-vue-next'
+import { History, Pencil, Tag, Trash2 } from 'lucide-vue-next'
 
 import { onMounted, ref, computed, watch } from 'vue'
 import { apiClient } from '@/api/client'
 import { getOrFetchCached, invalidateCacheKey } from '@/services/cache'
 import { useAssetStore } from '@/stores/asset'
 import { useConfirm } from '@/composables/useConfirm'
-import { useDarkMode } from '@/composables/useDarkMode'
 import { useFormatters } from '@/composables/useFormatters'
-import { useHistoryGranularity } from '@/composables/useHistoryGranularity'
 import { usePrivacyMode } from '@/composables/usePrivacyMode'
 import { useToast } from '@/composables/useToast'
 import AssetFormModal from '@/components/modals/AssetFormModal.vue'
 import AssetHistoryModal from '@/components/modals/AssetHistoryModal.vue'
-import HistoryLineChart from '@/components/charts/HistoryLineChart.vue'
+import AssetValueHistoryChart from '@/components/charts/AssetValueHistoryChart.vue'
 import {
-  BaseAddButton, BaseButton, BaseCard, BaseEmptyState, BaseInput, BaseModal, BaseSegmentedControl,
+  BaseAddButton, BaseButton, BaseCard, BaseEmptyState, BaseInput, BaseModal,
   BaseSpinner, BaseStatCard,
 } from '@/components'
 import type { AccountHistorySnapshotResponse, AssetCreate, AssetUpdate, AssetResponse } from '@/types'
@@ -23,7 +21,6 @@ import type { AccountHistorySnapshotResponse, AssetCreate, AssetUpdate, AssetRes
 const asset = useAssetStore()
 const { formatCurrency, formatDate, formatDateShort } = useFormatters()
 const { maskValue } = usePrivacyMode()
-const { isDark } = useDarkMode()
 const { confirmDialog } = useConfirm()
 const { show } = useToast()
 
@@ -61,17 +58,6 @@ async function fetchAssetHistory(force = false): Promise<void> {
 watch(() => asset.dataRevision, () => {
   invalidateCacheKey(assetHistoryCacheKey)
   void fetchAssetHistory(true)
-})
-
-const {
-  granularity: historyGranularity,
-  granularityOptions,
-  applyGranularity,
-} = useHistoryGranularity(() => assetHistory.value)
-
-const evolutionSeries = computed(() => {
-  const history = applyGranularity(assetHistory.value)
-  return history.length ? [{ name: 'Valeur des biens', history }] : []
 })
 
 onMounted(async () => {
@@ -175,20 +161,7 @@ const groupedAssets = computed(() => {
         <div v-if="isLoadingAssetHistory && !assetHistory.length" class="h-72 flex items-center justify-center">
           <BaseSpinner size="md" label="Chargement de l'historique..." />
         </div>
-        <HistoryLineChart
-          v-else-if="evolutionSeries.length"
-          :series="evolutionSeries"
-          :is-dark="isDark"
-          :granularity="historyGranularity"
-          :loading="isLoadingAssetHistory"
-        >
-          <template #leading>
-            <BaseButton icon size="sm" variant="outline" aria-label="Actualiser" @click="fetchAssetHistory(true)">
-              <RefreshCw class="w-4 h-4" :class="{ 'animate-spin': isLoadingAssetHistory }" />
-            </BaseButton>
-            <BaseSegmentedControl v-model="historyGranularity" :options="granularityOptions" variant="primary" size="sm" />
-          </template>
-        </HistoryLineChart>
+        <AssetValueHistoryChart v-else-if="assetHistory.length" :history="assetHistory" :loading="isLoadingAssetHistory" />
         <BaseEmptyState
           v-else
           title="Pas encore de données historiques"
