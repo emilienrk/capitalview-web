@@ -13,7 +13,7 @@ import { useAssetStore } from '@/stores/asset'
 import { useFormatters } from '@/composables/useFormatters'
 import BaseModal from '@/components/base/BaseModal.vue'
 import AssetValuationTimelineChart from '@/components/charts/AssetValuationTimelineChart.vue'
-import { BaseButton, BaseInput, BaseSpinner } from '@/components'
+import { BaseBadge, BaseButton, BaseInput, BaseSpinner } from '@/components'
 
 interface Props {
   open: boolean
@@ -297,8 +297,10 @@ async function removeEntry(v: AssetValuationResponse): Promise<void> {
 
         <div v-else class="flex items-center justify-between">
           <div>
-            <p class="font-medium text-text-main dark:text-text-dark-main">
+            <p class="flex items-center gap-2 font-medium text-text-main dark:text-text-dark-main">
               {{ formatCurrency(v.estimated_value) }}
+              <BaseBadge v-if="v.source === 'asset_create_purchase'" variant="primary">Achat</BaseBadge>
+              <BaseBadge v-else-if="v.source === 'sell'" variant="secondary">Vente</BaseBadge>
             </p>
             <p class="text-xs text-text-muted dark:text-text-dark-muted">
               {{ formatDate(v.valued_at) }}
