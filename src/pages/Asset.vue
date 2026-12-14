@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { History, Pencil, Tag, Trash2 } from 'lucide-vue-next'
+import { Pencil, Tag, Trash2 } from 'lucide-vue-next'
 
 import { onMounted, ref, computed, watch } from 'vue'
 import { apiClient } from '@/api/client'
@@ -210,27 +210,29 @@ const groupedAssets = computed(() => {
                 :key="a.id"
                 class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between p-4 rounded-secondary border border-surface-border dark:border-surface-dark-border bg-surface dark:bg-surface-dark hover:border-primary/20 transition-colors"
               >
-                <div class="flex items-start justify-between gap-4 min-w-0 flex-1">
-                  <div class="min-w-0">
-                    <p class="font-medium text-text-main dark:text-text-dark-main truncate">{{ a.name }}</p>
-                    <p class="mt-0.5 text-xs text-text-muted dark:text-text-dark-muted">
+                <button
+                  type="button"
+                  class="flex items-start justify-between gap-4 min-w-0 flex-1 text-left cursor-pointer"
+                  title="Voir l'historique"
+                  @click="historyAsset = a"
+                >
+                  <span class="block min-w-0">
+                    <span class="block font-medium text-text-main dark:text-text-dark-main truncate">{{ a.name }}</span>
+                    <span class="block mt-0.5 text-xs text-text-muted dark:text-text-dark-muted">
                       <template v-if="a.purchase_price !== null && Number(a.purchase_price) > 0">Acheté {{ formatCurrency(a.purchase_price) }}</template>
                       <template v-if="a.acquisition_date">
                         {{ a.purchase_price !== null && Number(a.purchase_price) > 0 ? ' · ' : 'Acquis ' }}<span class="hidden sm:inline">le {{ formatDate(a.acquisition_date) }}</span><span class="sm:hidden">{{ formatDateShort(a.acquisition_date) }}</span>
                       </template>
-                    </p>
-                  </div>
-                  <div class="text-right shrink-0">
-                    <p class="font-semibold tabular-nums text-text-main dark:text-text-dark-main">{{ formatCurrency(a.estimated_value) }}</p>
-                    <p v-if="a.last_valuation_date" class="text-xs text-text-muted dark:text-text-dark-muted">
+                    </span>
+                  </span>
+                  <span class="block text-right shrink-0">
+                    <span class="block font-semibold tabular-nums text-text-main dark:text-text-dark-main">{{ formatCurrency(a.estimated_value) }}</span>
+                    <span v-if="a.last_valuation_date" class="block text-xs text-text-muted dark:text-text-dark-muted">
                       estimé <span class="hidden sm:inline">le {{ formatDate(a.last_valuation_date) }}</span><span class="sm:hidden">{{ formatDateShort(a.last_valuation_date) }}</span>
-                    </p>
-                  </div>
-                </div>
+                    </span>
+                  </span>
+                </button>
                 <div class="flex items-center justify-end gap-1 -mr-1.5 sm:ml-2">
-                  <BaseButton icon size="sm" variant="ghost" title="Historique" :aria-label="`Historique de ${a.name}`" @click="historyAsset = a">
-                    <History class="w-4 h-4" />
-                  </BaseButton>
                   <BaseButton icon size="sm" variant="ghost" title="Modifier" :aria-label="`Modifier ${a.name}`" @click="openEditAsset(a)">
                     <Pencil class="w-4 h-4" />
                   </BaseButton>
