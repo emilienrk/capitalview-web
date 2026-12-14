@@ -53,6 +53,15 @@ const option = computed(() => {
   const labelDivisor = isSmall ? 6 : 12
   const xAxisInterval = dates.length <= (isSmall ? 15 : 40) ? 0 : Math.max(0, Math.floor(dates.length / labelDivisor) - 1)
 
+  // Over more than a year, one mark per year reads better than evenly spaced
+  // days: each sits on the year's first point, the very first one says the month.
+  const firstDate = dates[0]
+  const lastDate = dates[dates.length - 1]
+  const byYear = Boolean(firstDate && lastDate)
+    && (new Date(lastDate!).getTime() - new Date(firstDate!).getTime()) / 86_400_000 > 365
+  const yearStarts = new Set(dates.flatMap((d, i) => (i === 0 || d.slice(0, 4) !== dates[i - 1]!.slice(0, 4) ? [i] : [])))
+  const isYearStart = (index: number): boolean => yearStarts.has(index)
+
   return {
     ...chartAnimation(),
     backgroundColor: 'transparent',
@@ -68,16 +77,21 @@ const option = computed(() => {
       data: dates,
       boundaryGap: false,
       axisLine: { show: false },
-      axisTick: { show: false },
+      axisTick: byYear
+        ? { show: true, interval: isYearStart, length: 4, lineStyle: { color: gridColor } }
+        : { show: false },
       axisLabel: {
         color: textColor,
         fontSize: 11,
-        interval: xAxisInterval,
+        interval: byYear ? isYearStart : xAxisInterval,
         hideOverlap: true,
-        formatter: (val: string) => {
+        formatter: (val: string, index: number) => {
           const d = new Date(val)
           if (Number.isNaN(d.getTime())) return val
-          return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })
+          if (!byYear) return d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })
+          return index === 0 && val.slice(5) !== '01-01'
+            ? d.toLocaleDateString('fr-FR', { month: 'short', year: 'numeric' })
+            : val.slice(0, 4)
         },
       },
       splitLine: { show: false },
