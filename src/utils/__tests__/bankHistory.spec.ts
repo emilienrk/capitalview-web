@@ -6,7 +6,7 @@ import { historyTitle } from '@/utils/bankHistory'
 function item(fields: Partial<BankHistoryItem>): BankHistoryItem {
   return {
     kind: 'type', id: 'x', at: null, type: null, operations: [], name: null, confirmed: null,
-    overridden_by_pair: false, ...fields,
+    overridden_by_pair: false, contribution: null, ...fields,
   }
 }
 
@@ -24,6 +24,12 @@ describe('historyTitle', () => {
   it('names the type an operation was given', () => {
     expect(historyTitle(item({ kind: 'type', type: 'SAVING' }))).toBe('Comptée en Épargne')
     expect(historyTitle(item({ kind: 'type', type: 'NEUTRAL' }))).toBe('Non comptée')
+  })
+
+  it('names the account a hidden movement was declared on', () => {
+    const contribution = { id: 'd', day: '2024-04-20', account_name: 'CTO', amount: 445.82, is_deposit: true }
+    expect(historyTitle(item({ kind: 'hidden', contribution }))).toBe('Masqué : dépôt sur CTO')
+    expect(historyTitle(item({ kind: 'hidden', contribution: { ...contribution, is_deposit: false } }))).toBe('Masqué : retrait de CTO')
   })
 
   it('tells a confirmed recurring payment from a refused one', () => {

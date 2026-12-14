@@ -1008,7 +1008,7 @@ export interface BankReviewQueue {
 }
 
 export type BankHistoryKind =
-  | 'transfer' | 'not_transfer' | 'reversal' | 'contribution' | 'not_contribution' | 'type' | 'recurring'
+  | 'transfer' | 'not_transfer' | 'reversal' | 'contribution' | 'not_contribution' | 'type' | 'recurring' | 'hidden'
 
 export interface BankHistoryOperation {
   id: string
@@ -1033,9 +1033,13 @@ export interface BankHistoryItem {
   confirmed: boolean | null
   /** A type chosen by hand that a pair recognised since outranks. */
   overridden_by_pair: boolean
+  /** The declared movement a hidden one is. */
+  contribution: BankUnfacedContribution | null
 }
 
 export interface BankUnfacedContribution {
+  /** The declared row, what POST /banking/hidden-contributions names. */
+  id: string
   day: string
   account_name: string
   amount: number

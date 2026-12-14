@@ -31,5 +31,9 @@ export function historyTitle(item: BankHistoryItem): string {
     }
     case 'recurring':
       return `${item.confirmed ? 'Récurrent confirmé' : 'Pas un récurrent'} : ${item.name}`
+    case 'hidden': {
+      const c = item.contribution
+      return c ? `Masqué : ${c.is_deposit ? 'dépôt sur' : 'retrait de'} ${c.account_name}` : 'Masqué'
+    }
   }
 }

@@ -115,7 +115,7 @@ function signed(op: BankHistoryOperation): string {
         title="Aucune réponse"
         :description="tab === 'recurring'
           ? 'Les récurrents confirmés ou écartés apparaîtront ici.'
-          : 'Les paires liées ou refusées et les types choisis apparaîtront ici.'"
+          : 'Les paires liées ou refusées, les types choisis et les mouvements masqués apparaîtront ici.'"
       />
       <ul v-else class="divide-y divide-surface-border dark:divide-surface-dark-border -mx-2">
         <li v-for="item in shown" :key="`${item.kind}-${item.id}`" class="flex items-start gap-3 px-2 py-2.5">
@@ -130,6 +130,17 @@ function signed(op: BankHistoryOperation): string {
                 {{ day(op.operation_date) }} · {{ op.account_name }} · {{ op.label ?? 'Opération sans libellé' }}
               </span>
               <span class="ml-auto shrink-0 tabular-nums text-text-main dark:text-text-dark-main">{{ signed(op) }}</span>
+            </p>
+            <p
+              v-if="item.contribution"
+              class="mt-0.5 flex items-baseline gap-2 text-xs text-text-muted dark:text-text-dark-muted"
+            >
+              <span class="min-w-0 truncate">
+                {{ day(item.contribution.day) }}
+              </span>
+              <span class="ml-auto shrink-0 tabular-nums text-text-main dark:text-text-dark-main">
+                {{ maskValue(formatCurrency(Number(item.contribution.amount), 'EUR')) }}
+              </span>
             </p>
             <!-- Never replaced in silence: the pair reads first, and says so. -->
             <p v-if="item.overridden_by_pair" class="mt-0.5 text-xs text-warning">

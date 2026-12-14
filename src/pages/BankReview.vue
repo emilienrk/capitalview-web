@@ -7,7 +7,7 @@
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CheckCircle2 } from 'lucide-vue-next'
+import { CheckCircle2, X } from 'lucide-vue-next'
 
 import { BaseButton, BaseCard, BaseEmptyState, BaseSkeleton } from '@/components'
 import BankHistoryModal from '@/components/bank/BankHistoryModal.vue'
@@ -17,11 +17,12 @@ import BankTransferLinkModal from '@/components/bank/BankTransferLinkModal.vue'
 import BankTypePicker from '@/components/bank/BankTypePicker.vue'
 import { useBankAnswers } from '@/composables/useBankAnswers'
 import { useFormatters } from '@/composables/useFormatters'
+import { useToast } from '@/composables/useToast'
 import { usePrivacyMode } from '@/composables/usePrivacyMode'
 import { useBankStore } from '@/stores/bank'
 import { useCashflowTypesStore } from '@/stores/cashflowTypes'
 import { RULES_PAGE, contributionGap } from '@/utils/cashflowTypes'
-import type { BankReviewItem, BankTransactionItem } from '@/types'
+import type { BankReviewItem, BankTransactionItem, BankUnfacedContribution } from '@/types'
 
 const bank = useBankStore()
 const types = useCashflowTypesStore()
@@ -134,6 +135,45 @@ function contributionOf(tx: BankTransactionItem): string | undefined {
 const { busy, error, typed, answer, contribution, decide, pick, refuse, subscribe } = useBankAnswers()
 const showHistory = ref(false)
 const linking = ref<BankTransactionItem | null>(null)
+
+// Hiding answers where the money went: the row leaves at once, until the list
+// read after the answer says the same; "Annuler" withdraws it as the history would.
+const toast = useToast()
+const hiding = ref(new Set<string>())
+const unfaced = computed(() => queue.value?.unfaced.filter((item) => !hiding.value.has(item.id)) ?? [])
+function release(contributionId: string): void {
+  const next = new Set(hiding.value)
+  next.delete(contributionId)
+  hiding.value = next
+}
+async function hide(item: BankUnfacedContribution): Promise<void> {
+  hiding.value = new Set(hiding.value).add(item.id)
+  const what = item.is_deposit ? 'Dépôt masqué' : 'Retrait masqué'
+  try {
+    const id = await types.hideContribution(item.id)
+    toast.show(`${what} : ${amount(item.amount)} du ${shortDay(item.day)}`, {
+      action: { label: 'Annuler', run: () => void unhide(id) },
+    })
+  } catch (e) {
+    release(item.id)
+    toast.show(e instanceof Error ? e.message : 'Impossible de masquer ce mouvement.', { variant: 'danger' })
+    return
+  }
+  // The list read after the answer holds it no more; a history undo brings it back.
+  const unwatch = watch(() => types.queue, (next) => {
+    if (next && !next.unfaced.some((other) => other.id === item.id)) {
+      release(item.id)
+      unwatch()
+    }
+  })
+}
+async function unhide(id: string): Promise<void> {
+  try {
+    await types.undoAnswer({ kind: 'hidden', id })
+  } catch (e) {
+    toast.show(e instanceof Error ? e.message : "Impossible d'annuler.", { variant: 'danger' })
+  }
+}
 const filing = ref<BankTransactionItem | null>(null)
 const retyping = ref<BankTransactionItem | null>(null)
 </script>
@@ -237,7 +277,7 @@ const retyping = ref<BankTransactionItem | null>(null)
 
     <!-- Shown, never asked: no answer would change a total, only adding the
          account the money went through would. -->
-    <BaseCard v-if="queue?.unfaced?.length" class="mt-6">
+    <BaseCard v-if="unfaced.length" class="mt-6">
       <h3 class="text-base font-semibold text-text-main dark:text-text-dark-main">Sans contrepartie bancaire</h3>
       <p class="mt-1 text-sm text-text-muted dark:text-text-dark-muted">
         Aucune opération de vos comptes bancaires ne correspond à ces mouvements de vos comptes d'investissement :
@@ -245,15 +285,24 @@ const retyping = ref<BankTransactionItem | null>(null)
       </p>
       <ul class="mt-3 divide-y divide-surface-border dark:divide-surface-dark-border">
         <li
-          v-for="(item, i) in queue.unfaced"
-          :key="`${item.day}-${i}`"
+          v-for="item in unfaced"
+          :key="item.id"
           class="flex items-center justify-between gap-3 py-2 text-sm"
         >
           <span class="min-w-0 truncate text-text-main dark:text-text-dark-main">
             <span class="text-text-muted dark:text-text-dark-muted">{{ shortDay(item.day) }}</span>
             · {{ item.is_deposit ? 'Dépôt sur' : 'Retrait de' }} {{ item.account_name }}
           </span>
-          <span class="shrink-0 font-medium tabular-nums text-text-main dark:text-text-dark-main">{{ amount(item.amount) }}</span>
+          <span class="ml-auto shrink-0 font-medium tabular-nums text-text-main dark:text-text-dark-main">{{ amount(item.amount) }}</span>
+          <button
+            type="button"
+            class="shrink-0 -my-1 -mr-1 rounded p-1 text-text-muted dark:text-text-dark-muted hover:text-text-main dark:hover:text-text-dark-main hover:bg-surface-hover dark:hover:bg-surface-dark-hover"
+            title="Masquer : je sais d'où vient cet argent"
+            :aria-label="`Masquer ${item.is_deposit ? 'le dépôt sur' : 'le retrait de'} ${item.account_name} du ${shortDay(item.day)}`"
+            @click="hide(item)"
+          >
+            <X class="w-4 h-4" />
+          </button>
         </li>
       </ul>
     </BaseCard>

@@ -171,6 +171,13 @@ export const useCashflowTypesStore = defineStore('cashflowTypes', () => {
   }
 
   /** Withdraws one answer: the operations read as they did before it. */
+  /** Keep a deposit nothing faces out of that list; the id its history entry undoes it by. */
+  async function hideContribution(contributionId: string): Promise<string> {
+    const { id } = await apiClient.post<{ id: string }>('/banking/hidden-contributions', { contribution_id: contributionId })
+    changed()
+    return id
+  }
+
   async function undoAnswer(item: Pick<BankHistoryItem, 'kind' | 'id'>): Promise<void> {
     await apiClient.delete(`/banking/history/${item.kind}/${encodeURIComponent(item.id)}`)
     changed()
@@ -201,6 +208,6 @@ export const useCashflowTypesStore = defineStore('cashflowTypes', () => {
   return {
     rules, queue, queueWaiting, queueYear, setType, answerFlow, clearOverride, fetchRules, previewRule, writeRule, retypeRule,
     deleteRule, fetchFlowGroup, separations, fetchSeparations, previewSeparation, separateLabel, regroupLabel,
-    fetchHistory, undoAnswer, fetchReviewQueue, reset,
+    fetchHistory, hideContribution, undoAnswer, fetchReviewQueue, reset,
   }
 })
